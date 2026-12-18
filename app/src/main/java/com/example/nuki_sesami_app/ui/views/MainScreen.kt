@@ -60,7 +60,7 @@ fun TopAppBarNavigationIcon(
     IconButton(onClick = onClick) {
         Icon(
             imageVector = Icons.Filled.Menu,
-            contentDescription = "Localized description"
+            contentDescription = stringResource(R.string.menu_item_navigation)
         )
     }
 }
@@ -69,6 +69,7 @@ fun TopAppBarNavigationIcon(
 fun TopAppBarActionIconButton(
     onClick: () -> Unit,
     imageVector: ImageVector,
+    contentDescription: String,
     enabled: Boolean = true
 ) {
     IconButton(
@@ -77,7 +78,7 @@ fun TopAppBarActionIconButton(
     ) {
         Icon(
             imageVector = imageVector,
-            contentDescription = "Localized description"
+            contentDescription = contentDescription
         )
     }
 }
@@ -152,7 +153,8 @@ fun MainScreen(
                                 R.string.app_bar_title_home)
                             },
                             imageVector = if (viewSelected == ViewSelected.LogicalView)
-                                Icons.Filled.Home else Icons.Outlined.Home
+                                Icons.Filled.Home else Icons.Outlined.Home,
+                            contentDescription = stringResource(R.string.menu_item_logical_view)
                         )
 
                         TopAppBarActionIconButton(
@@ -160,7 +162,8 @@ fun MainScreen(
                                 R.string.app_bar_title_detailed_status)
                             },
                             imageVector = if (viewSelected == ViewSelected.DetailedStatusView)
-                                Icons.Filled.DateRange else Icons.Outlined.DateRange
+                                Icons.Filled.DateRange else Icons.Outlined.DateRange,
+                            contentDescription = stringResource(R.string.menu_item_detailed_status)
                         )
 
                         TopAppBarActionIconButton(
@@ -169,6 +172,7 @@ fun MainScreen(
                                 sesami.activate()
                                       },
                             imageVector = Icons.Outlined.Refresh,
+                            contentDescription = stringResource(R.string.menu_item_refresh),
                             enabled = (!sesamiConnected)
                         )
 
@@ -177,7 +181,8 @@ fun MainScreen(
                                 R.string.app_bar_title_settings)
                             },
                             imageVector = if (viewSelected == ViewSelected.SettingsView)
-                                Icons.Filled.Settings else Icons.Outlined.Settings
+                                Icons.Filled.Settings else Icons.Outlined.Settings,
+                            contentDescription = stringResource(R.string.menu_item_settings)
                         )
                     }
                 )

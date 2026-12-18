@@ -33,7 +33,7 @@ class BluetoothService(
     private var name: String = "",
     val channel: Int = 4,
 ): NukiSesamiConnection() {
-    /** Send and receive RCFCOMM data on this socket */
+    /** Send and receive RFCOMM data on this socket */
     private var socket = getBluetoothSocket()
 
     /** will be set to true when connection has been closed */

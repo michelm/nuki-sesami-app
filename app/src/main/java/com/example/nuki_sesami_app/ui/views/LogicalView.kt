@@ -133,7 +133,8 @@ fun LogicalView(
                         .padding(end = 1.dp)
                         .size(42.dp),
                     imageVector = Icons.Filled.Lock,
-                    contentDescription = "Localized Description")
+                    contentDescription = null
+                )
                 Text(doorActionText(action), fontSize = 44.sp)
             }
         }
