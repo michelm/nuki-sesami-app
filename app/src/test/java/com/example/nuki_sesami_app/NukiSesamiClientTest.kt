@@ -130,6 +130,9 @@ class NukiSesamiClientTest {
         client.deactivate()
 
         assertEquals(1, fake.closedCount)
+        assertEquals(0, fake.observerCount())
+        assertEquals(0, fake.connected.observerCount())
+        assertEquals(0, fake.error.observerCount())
         assertFalse(client.activated.value)
         assertFalse(client.connected.value)
         assertEquals("", client.connectionError.value)
@@ -139,6 +142,14 @@ class NukiSesamiClientTest {
         assertEquals(DoorAction.None, client.doorAction.value)
         assertEquals(DoorSensorState.Unknown, client.doorSensor.value)
         assertEquals(LockState.Undefined, client.lockState.value)
+
+        // Late callbacks from closed connection must not mutate client state
+        fake.setConnected(true)
+        fake.setError("late error")
+        fake.emit("sesami/$deviceId/version", "9.9.9")
+        assertFalse(client.connected.value)
+        assertEquals("", client.connectionError.value)
+        assertEquals("0.0.0", client.version.value)
     }
 
     @Test

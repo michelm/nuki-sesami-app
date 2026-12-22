@@ -81,6 +81,7 @@ open class NukiSesamiClient(
         protected set
 
     private var connection: NukiSesamiConnection? = null
+    private val connectionSubscriptions = mutableListOf<() -> Unit>()
 
     private fun getMqttClient(): MqttClient {
         return MqttClient(
@@ -111,41 +112,47 @@ open class NukiSesamiClient(
     }
 
     private fun connectorSubscribe(connection: NukiSesamiConnection) {
-        connection.connected.subscribe { value ->
-            uiDispatcher {
-                connected.value = value
-            }
-        }
-
-        connection.error.subscribe { value ->
-            uiDispatcher {
-                connectionError.value = value
-            }
-        }
-
-        connection.subscribe { topic, message ->
-            uiDispatcher {
-                when (topic) {
-                    "sesami/$nukiDeviceID/version" -> version.value = message
-                    "sesami/$nukiDeviceID/state" -> {
-                        doorState.value = DoorState.from(message)
-                        doorAction.value = when (doorState.value) {
-                            DoorState.Closed -> DoorAction.Open
-                            DoorState.OpenHold -> DoorAction.Close
-                            DoorState.Opened -> DoorAction.None
-                            DoorState.Unknown -> DoorAction.None
-                        }
-                    }
-
-                    "sesami/$nukiDeviceID/mode" -> doorMode.value = DoorMode.from(message)
-                    "nuki/$nukiDeviceID/doorsensorState" -> {
-                        doorSensor.value = DoorSensorState.from(message)
-                    }
-
-                    "nuki/$nukiDeviceID/state" -> lockState.value = LockState.from(message)
+        connectionSubscriptions.add(
+            connection.connected.subscribe { value ->
+                uiDispatcher {
+                    connected.value = value
                 }
             }
-        }
+        )
+
+        connectionSubscriptions.add(
+            connection.error.subscribe { value ->
+                uiDispatcher {
+                    connectionError.value = value
+                }
+            }
+        )
+
+        connectionSubscriptions.add(
+            connection.subscribe { topic, message ->
+                uiDispatcher {
+                    when (topic) {
+                        "sesami/$nukiDeviceID/version" -> version.value = message
+                        "sesami/$nukiDeviceID/state" -> {
+                            doorState.value = DoorState.from(message)
+                            doorAction.value = when (doorState.value) {
+                                DoorState.Closed -> DoorAction.Open
+                                DoorState.OpenHold -> DoorAction.Close
+                                DoorState.Opened -> DoorAction.None
+                                DoorState.Unknown -> DoorAction.None
+                            }
+                        }
+
+                        "sesami/$nukiDeviceID/mode" -> doorMode.value = DoorMode.from(message)
+                        "nuki/$nukiDeviceID/doorsensorState" -> {
+                            doorSensor.value = DoorSensorState.from(message)
+                        }
+
+                        "nuki/$nukiDeviceID/state" -> lockState.value = LockState.from(message)
+                    }
+                }
+            }
+        )
     }
 
     open fun activate() {
@@ -165,6 +172,8 @@ open class NukiSesamiClient(
     }
 
     open fun deactivate() {
+        connectionSubscriptions.forEach { it() }
+        connectionSubscriptions.clear()
         connection?.close()
         connection = null
         doorState.value = DoorState.Unknown
