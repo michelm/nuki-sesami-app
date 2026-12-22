@@ -22,29 +22,33 @@ class LinkedAnnotatedString(
         val builder = AnnotatedString.Builder()
         builder.append(source) // load current text into the builder
 
-        builder.addStyle( // prefix
+        // prefix
+        builder.addStyle(
             SpanStyle(color = MaterialTheme.colorScheme.onSurface),
             0,
             tagStart
         )
 
-        builder.addStyle( // segment
+        // segment
+        builder.addStyle(
             SpanStyle(
                 color = MaterialTheme.colorScheme.primary,
-                textDecoration = TextDecoration.Underline,
+                textDecoration = TextDecoration.Underline
             ),
             tagStart,
             tagEnd
         )
 
-        builder.addStyle( // postfix
+        // postfix
+        builder.addStyle(
             SpanStyle(color = MaterialTheme.colorScheme.onSurface),
             tagEnd,
             source.length
         )
 
+        // link can be accessed using LINK_TAG_URL
         builder.addStringAnnotation(
-            LINK_TAG_URL, // link can be accessed using this tag
+            LINK_TAG_URL,
             link,
             tagStart,
             tagEnd

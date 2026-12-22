@@ -4,5 +4,5 @@ import com.google.gson.annotations.SerializedName
 
 data class DoorRequestParams(
     @SerializedName("door_request_state")
-    var state: Int,
+    var state: Int
 )

@@ -28,8 +28,11 @@ fun BluetoothDeviceDialog(
     onDismiss: () -> Unit,
     onDeviceSelected: (SelectedBluetoothDevice) -> Unit
 ) {
-    if (ContextCompat.checkSelfPermission(LocalContext.current,
-            Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+    if (ContextCompat.checkSelfPermission(
+            LocalContext.current,
+            Manifest.permission.BLUETOOTH_CONNECT
+        ) != PackageManager.PERMISSION_GRANTED
+    ) {
         onDismiss()
     }
 

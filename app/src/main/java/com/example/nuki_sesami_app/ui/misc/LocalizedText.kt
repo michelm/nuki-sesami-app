@@ -2,13 +2,13 @@ package com.example.nuki_sesami_app.ui.misc
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.example.nuki_sesami_app.R
 import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.state.DoorAction
 import com.example.nuki_sesami_app.state.DoorMode
 import com.example.nuki_sesami_app.state.DoorSensorState
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
-import com.example.nuki_sesami_app.R
 
 @Composable
 fun doorStateText(state: DoorState): String {
@@ -31,7 +31,7 @@ fun doorActionText(action: DoorAction): String {
 
 @Composable
 fun doorModeText(mode: DoorMode): String {
-    return when(mode) {
+    return when (mode) {
         DoorMode.OpenHold -> stringResource(R.string.door_mode_openhold)
         DoorMode.OpenClose -> stringResource(R.string.door_mode_open_close)
         DoorMode.Unknown -> stringResource(R.string.door_mode_unknown)
@@ -40,7 +40,7 @@ fun doorModeText(mode: DoorMode): String {
 
 @Composable
 fun doorSensorText(sensor: DoorSensorState): String {
-    return when(sensor) {
+    return when (sensor) {
         DoorSensorState.Deactivated -> stringResource(R.string.door_sensor_state_deactivated)
         DoorSensorState.DoorClosed -> stringResource(R.string.door_sensor_state_door_closed)
         DoorSensorState.DoorOpened -> stringResource(R.string.door_sensor_state_door_opened)
@@ -54,10 +54,10 @@ fun doorSensorText(sensor: DoorSensorState): String {
 
 @Composable
 fun lockStateText(lockState: LockState): String {
-    return when(lockState) {
+    return when (lockState) {
         LockState.Uncalibrated -> stringResource(R.string.lock_state_uncalibrated)
-        LockState.Locked  -> stringResource(R.string.lock_state_locked)
-        LockState.Unlocking  -> stringResource(R.string.lock_state_unlocking)
+        LockState.Locked -> stringResource(R.string.lock_state_locked)
+        LockState.Unlocking -> stringResource(R.string.lock_state_unlocking)
         LockState.Unlocked -> stringResource(R.string.lock_state_unlocked)
         LockState.Locking -> stringResource(R.string.lock_state_locking)
         LockState.Unlatched -> stringResource(R.string.lock_state_unlatched)

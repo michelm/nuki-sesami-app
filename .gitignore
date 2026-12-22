@@ -46,9 +46,14 @@ captures/
 # IntelliJ
 *.iml
 
-# Keystore files
+# Keystore and signing files
 *.jks
 *.keystore
+signing.properties
+
+# Android Studio APK output directories
+app/debug/
+app/release/
 
 # Gradle files
 .gradle

@@ -22,9 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,29 +34,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.nuki_sesami_app.NukiSesamiClient
+import com.example.nuki_sesami_app.R
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
 import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.state.DoorAction
 import com.example.nuki_sesami_app.state.DoorMode
 import com.example.nuki_sesami_app.state.DoorSensorState
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
-import com.example.nuki_sesami_app.NukiSesamiClient
-import com.example.nuki_sesami_app.R
+import com.example.nuki_sesami_app.ui.misc.connectionTypeText
 import com.example.nuki_sesami_app.ui.misc.doorActionText
 import com.example.nuki_sesami_app.ui.misc.doorModeText
 import com.example.nuki_sesami_app.ui.misc.doorSensorText
 import com.example.nuki_sesami_app.ui.misc.doorStateText
 import com.example.nuki_sesami_app.ui.misc.lockStateText
-import com.example.nuki_sesami_app.ui.misc.connectionTypeText
-import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
 
 @Composable
-fun DetailedStatusViewEntry(
-    icon: ImageVector,
-    caption: String,
-    state: String,
-    tint: Color? = null
-) {
+fun DetailedStatusViewEntry(icon: ImageVector, caption: String, state: String, tint: Color? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -76,10 +71,7 @@ fun DetailedStatusViewEntry(
 }
 
 @Composable
-fun DetailedStatusView(
-    sesami: NukiSesamiClient,
-    modifier: Modifier = Modifier
-) {
+fun DetailedStatusView(sesami: NukiSesamiClient, modifier: Modifier = Modifier) {
     var action by remember { mutableStateOf(sesami.doorAction.value) }
     var door by remember { mutableStateOf(sesami.doorState.value) }
     var mode by remember { mutableStateOf(sesami.doorMode.value) }
@@ -111,39 +103,55 @@ fun DetailedStatusView(
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.Start
     ) {
-        DetailedStatusViewEntry(Icons.Filled.CheckCircle,
-            stringResource(R.string.detailed_status_view_door_action), doorActionText(action)
+        DetailedStatusViewEntry(
+            Icons.Filled.CheckCircle,
+            stringResource(R.string.detailed_status_view_door_action),
+            doorActionText(action)
         )
 
-        DetailedStatusViewEntry(Icons.Filled.Home,
-            stringResource(R.string.detailed_status_view_door_state), doorStateText(door)
+        DetailedStatusViewEntry(
+            Icons.Filled.Home,
+            stringResource(R.string.detailed_status_view_door_state),
+            doorStateText(door)
         )
 
-        DetailedStatusViewEntry(Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_door_mode), doorModeText(mode)
+        DetailedStatusViewEntry(
+            Icons.Filled.Info,
+            stringResource(R.string.detailed_status_view_door_mode),
+            doorModeText(mode)
         )
 
-        DetailedStatusViewEntry(Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_door_sensor), doorSensorText(sensor)
+        DetailedStatusViewEntry(
+            Icons.Filled.Info,
+            stringResource(R.string.detailed_status_view_door_sensor),
+            doorSensorText(sensor)
         )
 
-        DetailedStatusViewEntry(Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_lock_state), lockStateText(lock)
+        DetailedStatusViewEntry(
+            Icons.Filled.Info,
+            stringResource(R.string.detailed_status_view_lock_state),
+            lockStateText(lock)
         )
 
         if (NUKI_SESAMI_DEMO_ENABLED) {
             DetailedStatusViewEntry(
                 Icons.Filled.Star,
-                stringResource(R.string.detailed_status_view_simulated), simulated.toString(),
+                stringResource(R.string.detailed_status_view_simulated),
+                simulated.toString(),
                 tint = if (simulated) MaterialTheme.colorScheme.primary else null
             )
         }
 
-        DetailedStatusViewEntry(Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_server_version), serverVersion)
+        DetailedStatusViewEntry(
+            Icons.Filled.Info,
+            stringResource(R.string.detailed_status_view_server_version),
+            serverVersion
+        )
 
-        DetailedStatusViewEntry(Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_activated), activated.toString()
+        DetailedStatusViewEntry(
+            Icons.Filled.Info,
+            stringResource(R.string.detailed_status_view_activated),
+            activated.toString()
         )
 
         DetailedStatusViewEntry(
@@ -153,8 +161,10 @@ fun DetailedStatusView(
             tint = if (connected) null else MaterialTheme.colorScheme.error
         )
 
-        DetailedStatusViewEntry(Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_connection_type), connectionTypeText(connectionType)
+        DetailedStatusViewEntry(
+            Icons.Filled.Info,
+            stringResource(R.string.detailed_status_view_connection_type),
+            connectionTypeText(connectionType)
         )
 
         HorizontalDivider(
@@ -168,14 +178,14 @@ fun DetailedStatusView(
             ) {
                 TextField(
                     modifier = Modifier
-                        .padding(start = 5.dp, end= 5.dp)
+                        .padding(start = 5.dp, end = 5.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
                     value = connectionError.ifEmpty { "<none>" },
                     readOnly = true,
                     onValueChange = {},
                     label = { Text(stringResource(R.string.detailed_status_view_connection_error)) },
-                    singleLine = false,
+                    singleLine = false
                 )
             }
         }

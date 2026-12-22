@@ -14,21 +14,21 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.Switch
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,26 +39,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.nuki_sesami_app.NukiSesamiClient
+import com.example.nuki_sesami_app.R
+import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.state.DoorAction
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
-import com.example.nuki_sesami_app.NukiSesamiClient
-import com.example.nuki_sesami_app.R
-import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.ui.misc.connectionTypeText
 import com.example.nuki_sesami_app.ui.misc.doorActionText
 import com.example.nuki_sesami_app.ui.misc.doorStateText
 import com.example.nuki_sesami_app.ui.misc.lockStateText
-import com.example.nuki_sesami_app.ui.misc.connectionTypeText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LogicalViewDetailsEntry(
-    icon: ImageVector,
-    text: String,
-    tooltip: Int,
-    tint: Color? = null
-) {
+fun LogicalViewDetailsEntry(icon: ImageVector, text: String, tooltip: Int, tint: Color? = null) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(stringResource(tooltip)) } },
@@ -84,18 +79,20 @@ fun LogicalViewDetailsEntry(
 }
 
 @Composable
-fun LogicalView(
-    sesami: NukiSesamiClient,
-    modifier: Modifier = Modifier,
-    preferences: UserPreferences,
-) {
+fun LogicalView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, preferences: UserPreferences) {
     var action by remember { mutableStateOf(sesami.doorAction.value) }
     var door by remember { mutableStateOf(sesami.doorState.value) }
     var lock by remember { mutableStateOf(sesami.lockState.value) }
     var connected by remember { mutableStateOf(sesami.connected.value) }
     var connectionType by remember { mutableStateOf(sesami.connectionType.value) }
-    var hold by remember { mutableStateOf(preferences.load(
-        R.string.preferences_key_switch_openhold, true)) }
+    var hold by remember {
+        mutableStateOf(
+            preferences.load(
+                R.string.preferences_key_switch_openhold,
+                true
+            )
+        )
+    }
 
     sesami.doorAction.subscribe { value: DoorAction -> action = value }
     sesami.doorState.subscribe { value: DoorState -> door = value }
@@ -107,21 +104,22 @@ fun LogicalView(
         connectionType = value
     }
 
-    Column (
+    Column(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row (verticalAlignment = Alignment.CenterVertically
-        ){
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             ElevatedButton(
                 modifier = Modifier
                     .padding(20.dp)
                     .size(210.dp),
                 enabled = action != DoorAction.None,
                 onClick = {
-                    when(action) {
-                        DoorAction.None -> { /* no action */  }
+                    when (action) {
+                        DoorAction.None -> { /* no action */ }
                         DoorAction.Close -> sesami.closeDoor()
                         DoorAction.Open -> sesami.openDoor(hold = hold)
                     }
@@ -139,7 +137,8 @@ fun LogicalView(
             }
         }
 
-        Row (verticalAlignment = Alignment.CenterVertically
+        Row(
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Switch(
                 modifier = Modifier.padding(end = 5.dp),
@@ -159,7 +158,8 @@ fun LogicalView(
 
         HorizontalDivider(thickness = 2.dp, modifier = Modifier.padding(20.dp))
 
-        Row (verticalAlignment = Alignment.CenterVertically
+        Row(
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 horizontalAlignment = Alignment.Start
@@ -194,6 +194,6 @@ fun LogicalViewPreview() {
     LogicalView(
         sesami = NukiSesamiClient(context, null, null),
         modifier = Modifier,
-        preferences = UserPreferences(),
+        preferences = UserPreferences()
     )
 }

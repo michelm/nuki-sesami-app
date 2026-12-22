@@ -1,8 +1,8 @@
 package com.example.nuki_sesami_app.state
 
 enum class DoorState(val value: Int) {
-    Closed(0),  // Door is closed or about to close
-    Opened(1),  // Door is open(ing)
+    Closed(0), // Door is closed or about to close
+    Opened(1), // Door is open(ing)
     OpenHold(2), // Door is open(ing) and will be held open
     Unknown(255);
 
@@ -12,8 +12,8 @@ enum class DoorState(val value: Int) {
         }
 
         fun from(value: String): DoorState {
-            val t = value.toIntOrNull()
-            return from(t ?: 0)
+            val t = value.toIntOrNull() ?: return Unknown
+            return from(t)
         }
     }
 }

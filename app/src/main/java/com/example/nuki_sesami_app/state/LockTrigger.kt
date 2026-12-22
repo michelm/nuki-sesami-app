@@ -4,8 +4,8 @@ enum class LockTrigger(val value: Int) {
     SystemBluetooth(0),
     Reserved(1),
     Button(2),
-    Automatic(3),       // e.g. time controlled
-    AutoLock(4),
+    Automatic(3), // e.g. time controlled
+    AutoLock(6),
     HomeKit(171),
     MQTT(172),
     Undefined(255);
@@ -16,8 +16,8 @@ enum class LockTrigger(val value: Int) {
         }
 
         fun from(value: String): LockTrigger {
-            val t = value.toIntOrNull()
-            return from(t ?: 0)
+            val t = value.toIntOrNull() ?: return Undefined
+            return from(t)
         }
     }
 }

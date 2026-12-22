@@ -14,5 +14,5 @@ package com.example.nuki_sesami_app.jsonrpc
 data class DoorRequestMessage(
     var jsonrpc: String = "2.0",
     var method: String = "set",
-    var params: DoorRequestParams,
+    var params: DoorRequestParams
 )

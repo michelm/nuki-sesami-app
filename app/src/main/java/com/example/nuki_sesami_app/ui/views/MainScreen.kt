@@ -16,18 +16,18 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -35,16 +35,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.nuki_sesami_app.NukiSesamiClient
 import com.example.nuki_sesami_app.R
 import com.example.nuki_sesami_app.base.UserPreferences
-import com.example.nuki_sesami_app.NukiSesamiClient
 import com.example.nuki_sesami_app.ui.misc.RequestAppPermissions
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 
 @Composable
-fun TopAppBarTitle(
-    appBarTitleRID: Int
-) {
+fun TopAppBarTitle(appBarTitleRID: Int) {
     Text(
         text = stringResource(appBarTitleRID),
         maxLines = 1,
@@ -54,9 +52,7 @@ fun TopAppBarTitle(
 }
 
 @Composable
-fun TopAppBarNavigationIcon(
-    onClick: () -> Unit
-) {
+fun TopAppBarNavigationIcon(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
             imageVector = Icons.Filled.Menu,
@@ -85,11 +81,7 @@ fun TopAppBarActionIconButton(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(
-    preferences: UserPreferences,
-    sesami: NukiSesamiClient,
-    modifier: Modifier = Modifier
-) {
+fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier: Modifier = Modifier) {
     var menuExpanded by remember { mutableStateOf(false) }
     var viewSelected by remember { mutableStateOf(ViewSelected.LogicalView) }
     var appBarTitleRID by remember { mutableIntStateOf(R.string.app_bar_title_home) }
@@ -140,7 +132,7 @@ fun MainScreen(
         settingsChanged = true
     }
 
-    Scaffold (
+    Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             Box {
@@ -149,20 +141,32 @@ fun MainScreen(
                     navigationIcon = { TopAppBarNavigationIcon(onClick = { menuExpanded = true }) },
                     actions = {
                         TopAppBarActionIconButton(
-                            onClick = { appBarTitleRID = changeView(ViewSelected.LogicalView,
-                                R.string.app_bar_title_home)
+                            onClick = {
+                                appBarTitleRID = changeView(
+                                    ViewSelected.LogicalView,
+                                    R.string.app_bar_title_home
+                                )
                             },
-                            imageVector = if (viewSelected == ViewSelected.LogicalView)
-                                Icons.Filled.Home else Icons.Outlined.Home,
+                            imageVector = if (viewSelected == ViewSelected.LogicalView) {
+                                Icons.Filled.Home
+                            } else {
+                                Icons.Outlined.Home
+                            },
                             contentDescription = stringResource(R.string.menu_item_logical_view)
                         )
 
                         TopAppBarActionIconButton(
-                            onClick = { appBarTitleRID = changeView(ViewSelected.DetailedStatusView,
-                                R.string.app_bar_title_detailed_status)
+                            onClick = {
+                                appBarTitleRID = changeView(
+                                    ViewSelected.DetailedStatusView,
+                                    R.string.app_bar_title_detailed_status
+                                )
                             },
-                            imageVector = if (viewSelected == ViewSelected.DetailedStatusView)
-                                Icons.Filled.DateRange else Icons.Outlined.DateRange,
+                            imageVector = if (viewSelected == ViewSelected.DetailedStatusView) {
+                                Icons.Filled.DateRange
+                            } else {
+                                Icons.Outlined.DateRange
+                            },
                             contentDescription = stringResource(R.string.menu_item_detailed_status)
                         )
 
@@ -170,18 +174,24 @@ fun MainScreen(
                             onClick = {
                                 sesami.deactivate()
                                 sesami.activate()
-                                      },
+                            },
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = stringResource(R.string.menu_item_refresh),
                             enabled = (!sesamiConnected)
                         )
 
                         TopAppBarActionIconButton(
-                            onClick = { appBarTitleRID = changeView(ViewSelected.SettingsView,
-                                R.string.app_bar_title_settings)
+                            onClick = {
+                                appBarTitleRID = changeView(
+                                    ViewSelected.SettingsView,
+                                    R.string.app_bar_title_settings
+                                )
                             },
-                            imageVector = if (viewSelected == ViewSelected.SettingsView)
-                                Icons.Filled.Settings else Icons.Outlined.Settings,
+                            imageVector = if (viewSelected == ViewSelected.SettingsView) {
+                                Icons.Filled.Settings
+                            } else {
+                                Icons.Outlined.Settings
+                            },
                             contentDescription = stringResource(R.string.menu_item_settings)
                         )
                     }
@@ -198,7 +208,10 @@ fun MainScreen(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_item_detailed_status)) },
                         onClick = {
-                            appBarTitleRID = changeView(ViewSelected.DetailedStatusView, R.string.app_bar_title_detailed_status)
+                            appBarTitleRID = changeView(
+                                ViewSelected.DetailedStatusView,
+                                R.string.app_bar_title_detailed_status
+                            )
                             menuExpanded = false
                         },
                         leadingIcon = { Icon(Icons.Outlined.DateRange, contentDescription = null) }
@@ -235,12 +248,12 @@ fun MainScreen(
                 when {
                     openAboutDialog.value -> {
                         AboutDialog(
-                            onDismissRequest = { openAboutDialog.value = false },
+                            onDismissRequest = { openAboutDialog.value = false }
                         )
                     }
                 }
             }
-        },
+        }
     )
 }
 
@@ -251,7 +264,7 @@ fun MainContent(
     viewSelected: ViewSelected,
     modifier: Modifier = Modifier
 ) {
-    when(viewSelected) {
+    when (viewSelected) {
         ViewSelected.LogicalView -> LogicalView(sesami, modifier, preferences)
         ViewSelected.DetailedStatusView -> DetailedStatusView(sesami, modifier)
         ViewSelected.SettingsView -> SettingsView(sesami, modifier, preferences)
