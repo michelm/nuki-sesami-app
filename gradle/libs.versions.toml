@@ -1,6 +1,10 @@
 [versions]
 agp = "8.7.3"
 kotlin = "1.9.24"
+ktlintPlugin = "12.1.2"
+roborazzi = "1.39.0"
+robolectric = "4.14.1"
+coroutinesTest = "1.8.1"
 coreKtx = "1.15.0"
 junit = "4.13.2"
 junitVersion = "1.2.1"
@@ -30,8 +34,15 @@ androidx-material3 = { group = "androidx.compose.material3", name = "material3" 
 org-eclipse-paho-client-mqtt = { group = "org.eclipse.paho", name = "org.eclipse.paho.mqttv5.client", version.ref = "pahoMqtt" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutinesTest" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintPlugin" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 

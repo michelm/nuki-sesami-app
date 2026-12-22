@@ -1,0 +1,163 @@
+package com.example.nuki_sesami_app
+
+import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.connections.ConnectionType
+import com.example.nuki_sesami_app.connections.NukiSesamiConnection
+import com.example.nuki_sesami_app.state.DoorAction
+import com.example.nuki_sesami_app.state.DoorMode
+import com.example.nuki_sesami_app.state.DoorSensorState
+import com.example.nuki_sesami_app.state.DoorState
+import com.example.nuki_sesami_app.state.LockState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+internal class FakeConnection : NukiSesamiConnection() {
+    val published = mutableListOf<Pair<String, String>>()
+    var closedCount = 0
+
+    fun setConnected(value: Boolean) {
+        connected.value = value
+    }
+
+    fun setError(message: String) {
+        error.value = message
+    }
+
+    fun emit(topic: String, payload: String) {
+        notify(topic, payload)
+    }
+
+    override fun close() {
+        closedCount += 1
+    }
+
+    override fun publish(topic: String, value: String) {
+        published.add(topic to value)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class NukiSesamiClientTest {
+    private val deviceId = "3807B7EC"
+
+    private fun createClient(fake: FakeConnection): NukiSesamiClient {
+        val context = RuntimeEnvironment.getApplication()
+        return NukiSesamiClient(
+            context = context,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = deviceId,
+            uiDispatcher = { it() },
+            connectionFactory = { fake }
+        )
+    }
+
+    @Test
+    fun updatesObservablesAndDoorActionFromIncomingMessages() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+
+        fake.setConnected(true)
+        fake.emit("sesami/$deviceId/version", "3.0.1")
+        fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+        fake.emit("sesami/$deviceId/mode", DoorMode.OpenClose.value.toString())
+        fake.emit("nuki/$deviceId/state", LockState.Locked.value.toString())
+        fake.emit("nuki/$deviceId/doorsensorState", DoorSensorState.DoorClosed.value.toString())
+
+        assertTrue(client.activated.value)
+        assertTrue(client.connected.value)
+        assertEquals("3.0.1", client.version.value)
+        assertEquals(DoorState.Closed, client.doorState.value)
+        assertEquals(DoorAction.Open, client.doorAction.value)
+        assertEquals(DoorMode.OpenClose, client.doorMode.value)
+        assertEquals(LockState.Locked, client.lockState.value)
+        assertEquals(DoorSensorState.DoorClosed, client.doorSensor.value)
+
+        fake.emit("sesami/$deviceId/state", DoorState.Opened.value.toString())
+        assertEquals(DoorAction.None, client.doorAction.value)
+
+        fake.emit("sesami/$deviceId/state", DoorState.OpenHold.value.toString())
+        assertEquals(DoorAction.Close, client.doorAction.value)
+
+        fake.emit("sesami/$deviceId/state", "not-a-number")
+        assertEquals(DoorState.Unknown, client.doorState.value)
+        assertEquals(DoorAction.None, client.doorAction.value)
+    }
+
+    @Test
+    fun publishesExpectedDoorRequestsWhenActivated() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+
+        // Ignored before activation
+        client.openDoor(hold = false)
+        client.closeDoor()
+        assertTrue(fake.published.isEmpty())
+
+        client.activate()
+        client.openDoor(hold = false)
+        client.openDoor(hold = true)
+        client.closeDoor()
+
+        assertEquals(
+            listOf(
+                "sesami/$deviceId/request/state" to "2",
+                "sesami/$deviceId/request/state" to "3",
+                "sesami/$deviceId/request/state" to "1"
+            ),
+            fake.published
+        )
+    }
+
+    @Test
+    fun deactivateClosesConnectionAndResetsAllState() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+        fake.setConnected(true)
+        fake.setError("transient")
+        fake.emit("sesami/$deviceId/version", "3.0.1")
+        fake.emit("sesami/$deviceId/state", "0")
+
+        client.deactivate()
+
+        assertEquals(1, fake.closedCount)
+        assertFalse(client.activated.value)
+        assertFalse(client.connected.value)
+        assertEquals("", client.connectionError.value)
+        assertEquals("0.0.0", client.version.value)
+        assertEquals(DoorState.Unknown, client.doorState.value)
+        assertEquals(DoorMode.Unknown, client.doorMode.value)
+        assertEquals(DoorAction.None, client.doorAction.value)
+        assertEquals(DoorSensorState.Unknown, client.doorSensor.value)
+        assertEquals(LockState.Undefined, client.lockState.value)
+    }
+
+    @Test
+    fun configureSelectsConnectionTypeFromPreferences() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = UserPreferences(context)
+        val client = createClient(FakeConnection())
+
+        prefs.save(R.string.preferences_key_simulation_mode, false)
+        prefs.save(R.string.preferences_key_prefer_bluetooth, false)
+        client.configure(prefs)
+        assertEquals(ConnectionType.MQTT, client.connectionType.value)
+
+        prefs.save(R.string.preferences_key_prefer_bluetooth, true)
+        client.configure(prefs)
+        assertEquals(ConnectionType.Bluetooth, client.connectionType.value)
+
+        prefs.save(R.string.preferences_key_simulation_mode, true)
+        client.configure(prefs)
+        assertEquals(ConnectionType.Simulated, client.connectionType.value)
+    }
+}
