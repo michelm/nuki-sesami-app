@@ -17,8 +17,8 @@ enum class LockAction(val value: Int) {
         }
 
         fun from(value: String): LockAction {
-            val t = value.toIntOrNull()
-            return from(t ?: 0)
+            val t = value.toIntOrNull() ?: return None
+            return from(t)
         }
     }
 }

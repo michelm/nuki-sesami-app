@@ -37,7 +37,15 @@ open class NukiSesamiClient (
     private var mqttUsername: String = NUKI_SESAMI_DEFAULT_MQTT_USERNAME,
     private var mqttPassword: String = NUKI_SESAMI_DEFAULT_MQTT_PASSWORD,
     private var bluetoothAddress: String = NUKI_SESAMI_DEFAULT_BLUETOOTH_ADDRESS,
-    private var bluetoothChannel: Int = NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL
+    private var bluetoothChannel: Int = NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL,
+    private val uiDispatcher: (() -> Unit) -> Unit = { block ->
+        if (context is Activity) {
+            context.runOnUiThread(block)
+        } else {
+            block()
+        }
+    },
+    private val connectionFactory: ((ConnectionType) -> NukiSesamiConnection?)? = null,
 ) {
     var doorState = ObservableState(DoorState.Unknown)
         protected set
@@ -102,21 +110,21 @@ open class NukiSesamiClient (
         }
     }
 
-    private fun connectorSubscribe(connection: NukiSesamiConnection, context: Context) {
+    private fun connectorSubscribe(connection: NukiSesamiConnection) {
         connection.connected.subscribe { value ->
-            (context as Activity).runOnUiThread {
+            uiDispatcher {
                 connected.value = value
             }
         }
 
         connection.error.subscribe { value ->
-            (context as Activity).runOnUiThread {
+            uiDispatcher {
                 connectionError.value = value
             }
         }
 
         connection.subscribe { topic, message ->
-            (context as Activity).runOnUiThread {
+            uiDispatcher {
                 when (topic) {
                     "sesami/${nukiDeviceID}/version" -> version.value = message
                     "sesami/${nukiDeviceID}/state" -> {
@@ -146,13 +154,13 @@ open class NukiSesamiClient (
         }
 
         deactivate()
-        connection = when(connectionType.value) {
+        connection = connectionFactory?.invoke(connectionType.value) ?: when (connectionType.value) {
             ConnectionType.MQTT -> getMqttClient()
             ConnectionType.Bluetooth -> getBluetoothService()
             ConnectionType.Simulated -> DummyConnection(coroutineScope, nukiDeviceID)
         }
 
-        connection?.let { connectorSubscribe(it, context) }
+        connection?.let { connectorSubscribe(it) }
         activated.value = true
     }
 

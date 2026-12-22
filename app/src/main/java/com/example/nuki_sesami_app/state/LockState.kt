@@ -19,8 +19,8 @@ enum class LockState(val value: Int) {
         }
 
         fun from(value: String): LockState {
-            val t = value.toIntOrNull()
-            return from(t ?: 0)
+            val t = value.toIntOrNull() ?: return Undefined
+            return from(t)
         }
     }
 }

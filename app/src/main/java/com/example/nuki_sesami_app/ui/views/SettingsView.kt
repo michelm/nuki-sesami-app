@@ -58,15 +58,11 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
 import com.example.nuki_sesami_app.base.UserPreferences
 
 fun isValidNukiDeviceIDArg(arg: String): Boolean {
-    try {
+    return try {
         arg.toLong(radix = 16) // throws exception when not a valid hexadecimal
-        return true
-    }
-    catch (e: NumberFormatException) {
-        return false
-    }
-    catch (e: NumberFormatException) {
-        return false
+        true
+    } catch (_: NumberFormatException) {
+        false
     }
 }
 

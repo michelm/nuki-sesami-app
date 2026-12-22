@@ -1,5 +1,7 @@
 # Default ignored files
 /shelf/
 /workspace.xml
+/caches/
+/runConfigurations.xml
 assetWizardSettings.xml
 deploymentTargetSelector.xml

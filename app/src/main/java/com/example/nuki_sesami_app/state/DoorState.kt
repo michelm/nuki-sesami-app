@@ -12,8 +12,8 @@ enum class DoorState(val value: Int) {
         }
 
         fun from(value: String): DoorState {
-            val t = value.toIntOrNull()
-            return from(t ?: 0)
+            val t = value.toIntOrNull() ?: return Unknown
+            return from(t)
         }
     }
 }
