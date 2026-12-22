@@ -42,14 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.example.nuki_sesami_app.NukiSesamiClient
 import com.example.nuki_sesami_app.R
 import com.example.nuki_sesami_app.base.UserPreferences
-import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.state.DoorAction
-import com.example.nuki_sesami_app.state.DoorState
-import com.example.nuki_sesami_app.state.LockState
 import com.example.nuki_sesami_app.ui.misc.connectionTypeText
 import com.example.nuki_sesami_app.ui.misc.doorActionText
 import com.example.nuki_sesami_app.ui.misc.doorStateText
 import com.example.nuki_sesami_app.ui.misc.lockStateText
+import com.example.nuki_sesami_app.ui.misc.observeAsState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,11 +78,11 @@ fun LogicalViewDetailsEntry(icon: ImageVector, text: String, tooltip: Int, tint:
 
 @Composable
 fun LogicalView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, preferences: UserPreferences) {
-    var action by remember { mutableStateOf(sesami.doorAction.value) }
-    var door by remember { mutableStateOf(sesami.doorState.value) }
-    var lock by remember { mutableStateOf(sesami.lockState.value) }
-    var connected by remember { mutableStateOf(sesami.connected.value) }
-    var connectionType by remember { mutableStateOf(sesami.connectionType.value) }
+    val action by sesami.doorAction.observeAsState()
+    val door by sesami.doorState.observeAsState()
+    val lock by sesami.lockState.observeAsState()
+    val connected by sesami.connected.observeAsState()
+    val connectionType by sesami.connectionType.observeAsState()
     var hold by remember {
         mutableStateOf(
             preferences.load(
@@ -92,16 +90,6 @@ fun LogicalView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefere
                 true
             )
         )
-    }
-
-    sesami.doorAction.subscribe { value: DoorAction -> action = value }
-    sesami.doorState.subscribe { value: DoorState -> door = value }
-    sesami.lockState.subscribe { value: LockState -> lock = value }
-    sesami.connected.subscribe { value: Boolean ->
-        connected = value
-    }
-    sesami.connectionType.subscribe { value: ConnectionType ->
-        connectionType = value
     }
 
     Column(

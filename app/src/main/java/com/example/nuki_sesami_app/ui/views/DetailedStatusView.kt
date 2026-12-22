@@ -22,9 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,18 +34,13 @@ import androidx.compose.ui.unit.dp
 import com.example.nuki_sesami_app.NukiSesamiClient
 import com.example.nuki_sesami_app.R
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
-import com.example.nuki_sesami_app.connections.ConnectionType
-import com.example.nuki_sesami_app.state.DoorAction
-import com.example.nuki_sesami_app.state.DoorMode
-import com.example.nuki_sesami_app.state.DoorSensorState
-import com.example.nuki_sesami_app.state.DoorState
-import com.example.nuki_sesami_app.state.LockState
 import com.example.nuki_sesami_app.ui.misc.connectionTypeText
 import com.example.nuki_sesami_app.ui.misc.doorActionText
 import com.example.nuki_sesami_app.ui.misc.doorModeText
 import com.example.nuki_sesami_app.ui.misc.doorSensorText
 import com.example.nuki_sesami_app.ui.misc.doorStateText
 import com.example.nuki_sesami_app.ui.misc.lockStateText
+import com.example.nuki_sesami_app.ui.misc.observeAsState
 
 @Composable
 fun DetailedStatusViewEntry(icon: ImageVector, caption: String, state: String, tint: Color? = null) {
@@ -72,29 +64,17 @@ fun DetailedStatusViewEntry(icon: ImageVector, caption: String, state: String, t
 
 @Composable
 fun DetailedStatusView(sesami: NukiSesamiClient, modifier: Modifier = Modifier) {
-    var action by remember { mutableStateOf(sesami.doorAction.value) }
-    var door by remember { mutableStateOf(sesami.doorState.value) }
-    var mode by remember { mutableStateOf(sesami.doorMode.value) }
-    var sensor by remember { mutableStateOf(sesami.doorSensor.value) }
-    var lock by remember { mutableStateOf(sesami.lockState.value) }
-    var serverVersion by remember { mutableStateOf(sesami.version.value) }
-    var connected by remember { mutableStateOf(sesami.connected.value) }
-    var simulated by remember { mutableStateOf(sesami.simulated.value) }
-    var activated by remember { mutableStateOf(sesami.activated.value) }
-    var connectionType by remember { mutableStateOf(sesami.connectionType.value) }
-    var connectionError by remember { mutableStateOf(sesami.connectionError.value) }
-
-    sesami.doorAction.subscribe { value: DoorAction -> action = value }
-    sesami.doorState.subscribe { value: DoorState -> door = value }
-    sesami.doorMode.subscribe { value: DoorMode -> mode = value }
-    sesami.doorSensor.subscribe { value: DoorSensorState -> sensor = value }
-    sesami.lockState.subscribe { value: LockState -> lock = value }
-    sesami.version.subscribe { value: String -> serverVersion = value }
-    sesami.connectionType.subscribe { value: ConnectionType -> connectionType = value }
-    sesami.connectionError.subscribe { value: String -> connectionError = value }
-    sesami.connected.subscribe { value: Boolean -> connected = value }
-    sesami.simulated.subscribe { value: Boolean -> simulated = value }
-    sesami.activated.subscribe { value: Boolean -> activated = value }
+    val action by sesami.doorAction.observeAsState()
+    val door by sesami.doorState.observeAsState()
+    val mode by sesami.doorMode.observeAsState()
+    val sensor by sesami.doorSensor.observeAsState()
+    val lock by sesami.lockState.observeAsState()
+    val serverVersion by sesami.version.observeAsState()
+    val connected by sesami.connected.observeAsState()
+    val simulated by sesami.simulated.observeAsState()
+    val activated by sesami.activated.observeAsState()
+    val connectionType by sesami.connectionType.observeAsState()
+    val connectionError by sesami.connectionError.observeAsState()
 
     Column(
         modifier = modifier

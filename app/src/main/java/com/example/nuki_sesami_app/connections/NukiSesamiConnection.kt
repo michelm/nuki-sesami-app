@@ -1,6 +1,7 @@
 package com.example.nuki_sesami_app.connections
 
 import com.example.nuki_sesami_app.base.ObservableState
+import java.util.concurrent.CopyOnWriteArrayList
 
 abstract class NukiSesamiConnection {
     /** Observable state, will be set to true when connected */
@@ -12,7 +13,7 @@ abstract class NukiSesamiConnection {
         protected set
 
     /** List of subscribers to message events */
-    private val observers = ArrayList<(String, String) -> Unit>()
+    private val observers = CopyOnWriteArrayList<(String, String) -> Unit>()
 
     /** Closes the connection with the server */
     abstract fun close()
@@ -30,9 +31,17 @@ abstract class NukiSesamiConnection {
     }
 
     /** Used by observers so they can be notified when a message has arrived */
-    fun subscribe(observer: (String, String) -> Unit) {
+    fun subscribe(observer: (String, String) -> Unit): () -> Unit {
         observers.add(observer)
+        return { unsubscribe(observer) }
     }
+
+    /** Removes a previously registered message observer */
+    fun unsubscribe(observer: (String, String) -> Unit) {
+        observers.remove(observer)
+    }
+
+    internal fun observerCount(): Int = observers.size
 
     /** Publishes a message on a topic */
     abstract fun publish(topic: String, value: String)

@@ -18,6 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -303,9 +304,14 @@ fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> 
     val prefKeyBluetoothDevice = stringResource(R.string.preferences_key_bluetooth_device)
     val localFocusManager = LocalFocusManager.current
 
-    preferences.subscribe { key, value ->
-        if (key == prefKeyBluetoothDevice) {
-            device = value.toString()
+    DisposableEffect(preferences, prefKeyBluetoothDevice) {
+        val unsubscribe = preferences.subscribe { key, value ->
+            if (key == prefKeyBluetoothDevice) {
+                device = value.toString()
+            }
+        }
+        onDispose {
+            unsubscribe()
         }
     }
 

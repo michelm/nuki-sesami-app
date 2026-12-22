@@ -23,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import com.example.nuki_sesami_app.NukiSesamiClient
 import com.example.nuki_sesami_app.R
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.ui.misc.RequestAppPermissions
+import com.example.nuki_sesami_app.ui.misc.observeAsState
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 
 @Composable
@@ -88,11 +90,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
     var settingsChanged by remember { mutableStateOf(false) }
     val openAboutDialog = remember { mutableStateOf(false) }
     val requestAppPermissions = remember { mutableStateOf(true) }
-    var sesamiConnected by remember { mutableStateOf(sesami.connected.value) }
-
-    sesami.connected.subscribe {
-        sesamiConnected = it
-    }
+    val sesamiConnected by sesami.connected.observeAsState()
 
     if (requestAppPermissions.value) {
         RequestAppPermissions { granted ->
@@ -127,9 +125,14 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
         return titleID
     }
 
-    preferences.subscribe { _, _ -> // (key, value) arguments not used
-        // Remember settings have changed; use updated settings when leaving view
-        settingsChanged = true
+    DisposableEffect(preferences) {
+        val unsubscribe = preferences.subscribe { _, _ -> // (key, value) arguments not used
+            // Remember settings have changed; use updated settings when leaving view
+            settingsChanged = true
+        }
+        onDispose {
+            unsubscribe()
+        }
     }
 
     Scaffold(
