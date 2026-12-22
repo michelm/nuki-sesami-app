@@ -29,7 +29,7 @@ val appVersionCode: Int = (project.findProperty("nukiVersionCode") as String?)?.
  * Load release signing properties from:
  *   1. Environment variables (CI / GitHub Actions):
  *        KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
- *   2. Local user config (CB514 / Legion T5, gitignored):
+ *   2. Local user config (laptop / workstation, gitignored):
  *        ~/.config/nuki-sesami-app/signing.properties
  */
 fun loadReleaseSigning(): Map<String, String>? {

@@ -35,16 +35,16 @@ build-debug:
 build-release:
     ./gradlew assembleRelease
 
-# Install and launch debug APK on connected Google Pixel 7 (USB or Wireless ADB)
-deploy-pixel7:
+# Install and launch debug APK on connected Android smartphone (USB or Wireless ADB)
+deploy-device:
     ./gradlew installDebug
     adb shell am start -n com.example.nuki_sesami_app/.MainActivity
 
-# Run instrumented Compose tests on connected Google Pixel 7
-test-pixel7:
+# Run instrumented Compose tests on connected Android smartphone via ADB
+test-device:
     ./gradlew connectedDebugAndroidTest
 
-# Run Gradle Managed Devices emulator tests (Legion T5 with KVM + RTX 3060)
+# Run Gradle Managed Devices emulator tests (workstation with KVM + GPU)
 test-gmd:
     ./gradlew pixel6Api29DebugAndroidTest pixel6Api34DebugAndroidTest
 

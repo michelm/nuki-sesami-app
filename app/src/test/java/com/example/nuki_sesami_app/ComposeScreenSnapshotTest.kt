@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Headless Compose UI tests + Roborazzi PNG snapshot previews.
  *
- * Run `./gradlew recordRoborazziDebug` (or `just preview-android`) on CB514 or Legion T5
+ * Run `./gradlew recordRoborazziDebug` (or `just preview-android`) on a laptop or workstation
  * to render PNG previews under `app/src/test/snapshots/images/` for visual inspection in VS Code.
  */
 @RunWith(RobolectricTestRunner::class)
