@@ -4,5 +4,5 @@ data class StatusParams(
     var nuki: NukiStatus,
     var door: DoorStatus,
     var relay: RelayStatus,
-    var version: String,
+    var version: String
 )

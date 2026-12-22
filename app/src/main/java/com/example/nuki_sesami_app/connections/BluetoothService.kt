@@ -14,15 +14,15 @@ import com.example.nuki_sesami_app.jsonrpc.DoorRequestParams
 import com.example.nuki_sesami_app.jsonrpc.StatusMessage
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
+import java.io.IOException
+import java.io.InputStream
+import java.lang.reflect.Method
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.InputStream
-import java.lang.reflect.Method
 
 class BluetoothService(
     val context: Context,
@@ -31,8 +31,8 @@ class BluetoothService(
     private val nukiDeviceID: String,
     private var address: String = "",
     private var name: String = "",
-    val channel: Int = 4,
-): NukiSesamiConnection() {
+    val channel: Int = 4
+) : NukiSesamiConnection() {
     /** Send and receive RFCOMM data on this socket */
     private var socket = getBluetoothSocket()
 
@@ -49,13 +49,13 @@ class BluetoothService(
                 Log.d("bluetooth", "connect($name, $address, $channel)")
                 socket.connect()
                 Log.d("bluetooth", "connected($name, $address, $channel)")
-            } catch(e: IOException) {
+            } catch (e: IOException) {
                 if (!closed) {
                     connected.value = false
                     error.value = e.toString()
                     Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
                 }
-            } catch(e: SecurityException) {
+            } catch (e: SecurityException) {
                 connected.value = false
                 error.value = e.toString()
                 Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
@@ -96,7 +96,8 @@ class BluetoothService(
 
     private fun getBluetoothSocket(): BluetoothSocket {
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
-            PackageManager.PERMISSION_GRANTED) {
+            PackageManager.PERMISSION_GRANTED
+        ) {
             throw BluetoothServiceError("got no connect permission")
         }
 
@@ -135,14 +136,14 @@ class BluetoothService(
 
     /** Inform subscribers of a received status message */
     private fun processStatusMessage(msg: StatusMessage) {
-        notify("sesami/${nukiDeviceID}/version", msg.params.version)
-        notify("sesami/${nukiDeviceID}/state", msg.params.door.state)
-        notify("sesami/${nukiDeviceID}/mode", msg.params.door.mode)
-        notify("nuki/${nukiDeviceID}/doorsensorState", msg.params.nuki.doorsensor)
-        notify("nuki/${nukiDeviceID}/state", msg.params.nuki.lock)
-        notify("sesami/${nukiDeviceID}/relay/opendoor", if(msg.params.relay.opendoor) 1 else 0)
-        notify("sesami/${nukiDeviceID}/relay/openhold", if(msg.params.relay.openhold) 1 else 0)
-        notify("sesami/${nukiDeviceID}/relay/openclose", if(msg.params.relay.openclose) 1 else 0)
+        notify("sesami/$nukiDeviceID/version", msg.params.version)
+        notify("sesami/$nukiDeviceID/state", msg.params.door.state)
+        notify("sesami/$nukiDeviceID/mode", msg.params.door.mode)
+        notify("nuki/$nukiDeviceID/doorsensorState", msg.params.nuki.doorsensor)
+        notify("nuki/$nukiDeviceID/state", msg.params.nuki.lock)
+        notify("sesami/$nukiDeviceID/relay/opendoor", if (msg.params.relay.opendoor) 1 else 0)
+        notify("sesami/$nukiDeviceID/relay/openhold", if (msg.params.relay.openhold) 1 else 0)
+        notify("sesami/$nukiDeviceID/relay/openclose", if (msg.params.relay.openclose) 1 else 0)
     }
 
     /** Process a single message; at present only status messages are supported */
@@ -154,7 +155,7 @@ class BluetoothService(
         try {
             msg = Gson().fromJson(s, StatusMessage::class.java)
             processStatusMessage(msg)
-        } catch(e: JsonSyntaxException) {
+        } catch (e: JsonSyntaxException) {
             Log.e("bluetooth", "failed to process status message", e)
         }
 
@@ -176,13 +177,13 @@ class BluetoothService(
             return
         }
 
-        if (topic != "sesami/${nukiDeviceID}/request/state") { // the only topic supported
+        if (topic != "sesami/$nukiDeviceID/request/state") { // the only topic supported
             return
         }
 
         try {
             socket.let { s ->
-                val request = DoorRequestMessage(params=DoorRequestParams(state=value.toInt()))
+                val request = DoorRequestMessage(params = DoorRequestParams(state = value.toInt()))
                 val msg = Gson().toJson(request) + "\n"
                 s.outputStream.write(msg.toByteArray())
                 Log.d("bluetooth", "published($topic, $value)")

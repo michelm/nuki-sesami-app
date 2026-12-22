@@ -15,13 +15,13 @@ fun requiredAppPermissions(): Array<String> {
             android.Manifest.permission.INTERNET,
             android.Manifest.permission.ACCESS_NETWORK_STATE,
             android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.BLUETOOTH_CONNECT,
+            android.Manifest.permission.BLUETOOTH_CONNECT
         )
     } else {
         arrayOf(
             android.Manifest.permission.INTERNET,
             android.Manifest.permission.ACCESS_NETWORK_STATE,
-            android.Manifest.permission.BLUETOOTH,
+            android.Manifest.permission.BLUETOOTH
         )
     }
 }

@@ -17,5 +17,5 @@ package com.example.nuki_sesami_app.jsonrpc
 data class StatusMessage(
     var jsonrpc: String,
     var method: String,
-    var params: StatusParams,
+    var params: StatusParams
 )

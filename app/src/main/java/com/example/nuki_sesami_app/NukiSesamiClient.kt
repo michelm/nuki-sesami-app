@@ -4,21 +4,21 @@ import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.util.Log
-import com.example.nuki_sesami_app.base.ObservableState
-import com.example.nuki_sesami_app.base.UserPreferences
-import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_DEVICE_ID
-import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_HOSTNAME
-import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PORT
-import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_USERNAME
-import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PASSWORD
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_BLUETOOTH_ADDRESS
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_DEVICE_ID
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_HOSTNAME
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PASSWORD
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PORT
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_USERNAME
+import com.example.nuki_sesami_app.base.ObservableState
+import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.connections.BluetoothService
+import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.connections.DummyConnection
 import com.example.nuki_sesami_app.connections.MqttClient
 import com.example.nuki_sesami_app.connections.NukiSesamiConnection
 import com.example.nuki_sesami_app.errors.BluetoothServiceError
-import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.state.DoorAction
 import com.example.nuki_sesami_app.state.DoorMode
 import com.example.nuki_sesami_app.state.DoorRequestState
@@ -27,7 +27,7 @@ import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
 import kotlinx.coroutines.CoroutineScope
 
-open class NukiSesamiClient (
+open class NukiSesamiClient(
     val context: Context,
     val bluetoothAdapter: BluetoothAdapter?,
     private val coroutineScope: CoroutineScope?,
@@ -45,7 +45,7 @@ open class NukiSesamiClient (
             block()
         }
     },
-    private val connectionFactory: ((ConnectionType) -> NukiSesamiConnection?)? = null,
+    private val connectionFactory: ((ConnectionType) -> NukiSesamiConnection?)? = null
 ) {
     var doorState = ObservableState(DoorState.Unknown)
         protected set
@@ -100,7 +100,7 @@ open class NukiSesamiClient (
                 coroutineScope = coroutineScope,
                 nukiDeviceID = nukiDeviceID,
                 address = bluetoothAddress,
-                channel = bluetoothChannel,
+                channel = bluetoothChannel
             )
         } catch (e: BluetoothServiceError) {
             Log.e("bluetooth", "activate failed", e)
@@ -126,8 +126,8 @@ open class NukiSesamiClient (
         connection.subscribe { topic, message ->
             uiDispatcher {
                 when (topic) {
-                    "sesami/${nukiDeviceID}/version" -> version.value = message
-                    "sesami/${nukiDeviceID}/state" -> {
+                    "sesami/$nukiDeviceID/version" -> version.value = message
+                    "sesami/$nukiDeviceID/state" -> {
                         doorState.value = DoorState.from(message)
                         doorAction.value = when (doorState.value) {
                             DoorState.Closed -> DoorAction.Open
@@ -137,12 +137,12 @@ open class NukiSesamiClient (
                         }
                     }
 
-                    "sesami/${nukiDeviceID}/mode" -> doorMode.value = DoorMode.from(message)
-                    "nuki/${nukiDeviceID}/doorsensorState" -> {
+                    "sesami/$nukiDeviceID/mode" -> doorMode.value = DoorMode.from(message)
+                    "nuki/$nukiDeviceID/doorsensorState" -> {
                         doorSensor.value = DoorSensorState.from(message)
                     }
 
-                    "nuki/${nukiDeviceID}/state" -> lockState.value = LockState.from(message)
+                    "nuki/$nukiDeviceID/state" -> lockState.value = LockState.from(message)
                 }
             }
         }
@@ -180,19 +180,26 @@ open class NukiSesamiClient (
 
     fun configure(preferences: UserPreferences) {
         nukiDeviceID = preferences.load(
-            R.string.preferences_key_nuki_device_id, NUKI_SESAMI_DEFAULT_DEVICE_ID)
+            R.string.preferences_key_nuki_device_id, NUKI_SESAMI_DEFAULT_DEVICE_ID
+        )
         mqttHostname = preferences.load(
-            R.string.preferences_key_mqtt_hostname, NUKI_SESAMI_DEFAULT_MQTT_HOSTNAME)
+            R.string.preferences_key_mqtt_hostname, NUKI_SESAMI_DEFAULT_MQTT_HOSTNAME
+        )
         mqttPort = preferences.load(
-            R.string.preferences_key_mqtt_port, NUKI_SESAMI_DEFAULT_MQTT_PORT)
+            R.string.preferences_key_mqtt_port, NUKI_SESAMI_DEFAULT_MQTT_PORT
+        )
         mqttUsername = preferences.load(
-            R.string.preferences_key_mqtt_username, NUKI_SESAMI_DEFAULT_MQTT_USERNAME)
+            R.string.preferences_key_mqtt_username, NUKI_SESAMI_DEFAULT_MQTT_USERNAME
+        )
         mqttPassword = preferences.load(
-            R.string.preferences_key_mqtt_password, NUKI_SESAMI_DEFAULT_MQTT_PASSWORD)
+            R.string.preferences_key_mqtt_password, NUKI_SESAMI_DEFAULT_MQTT_PASSWORD
+        )
         bluetoothAddress = preferences.load(
-            R.string.preferences_key_bluetooth_address, NUKI_SESAMI_DEFAULT_BLUETOOTH_ADDRESS)
+            R.string.preferences_key_bluetooth_address, NUKI_SESAMI_DEFAULT_BLUETOOTH_ADDRESS
+        )
         bluetoothChannel = preferences.load(
-            R.string.preferences_key_bluetooth_channel, NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL)
+            R.string.preferences_key_bluetooth_channel, NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL
+        )
 
         simulated.value = preferences.load(R.string.preferences_key_simulation_mode, false)
 
@@ -211,7 +218,7 @@ open class NukiSesamiClient (
         }
 
         val request = if (hold) DoorRequestState.OpenHold else DoorRequestState.Open
-        connection?.publish("sesami/${nukiDeviceID}/request/state", request.value.toString())
+        connection?.publish("sesami/$nukiDeviceID/request/state", request.value.toString())
     }
 
     open fun closeDoor() {
@@ -220,6 +227,6 @@ open class NukiSesamiClient (
         }
 
         val request = DoorRequestState.Close
-        connection?.publish("sesami/${nukiDeviceID}/request/state", request.value.toString())
+        connection?.publish("sesami/$nukiDeviceID/request/state", request.value.toString())
     }
 }

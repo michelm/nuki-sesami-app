@@ -9,7 +9,9 @@ class UserPreferences(
     private val context: Context? = null
 ) {
     private val handle: SharedPreferences? = context?.getSharedPreferences(
-        getString(context, R.string.preferences_file_key), Context.MODE_PRIVATE)
+        getString(context, R.string.preferences_file_key),
+        Context.MODE_PRIVATE
+    )
 
     private val observers = ArrayList<(String, Any) -> Unit>()
 
@@ -31,8 +33,9 @@ class UserPreferences(
     }
 
     fun save(key: Int, value: String) {
-        if (context != null)
+        if (context != null) {
             save(getString(context, key), value)
+        }
     }
 
     private fun load(key: String, defaultValue: String): String {
@@ -40,10 +43,11 @@ class UserPreferences(
     }
 
     fun load(key: Int, defaultValue: String): String {
-        return if (context != null)
+        return if (context != null) {
             load(getString(context, key), defaultValue)
-        else
+        } else {
             defaultValue
+        }
     }
 
     private fun save(key: String, value: Int) {
@@ -54,8 +58,9 @@ class UserPreferences(
     }
 
     fun save(key: Int, value: Int) {
-        if (context != null)
+        if (context != null) {
             save(getString(context, key), value)
+        }
     }
 
     private fun load(key: String, defaultValue: Int): Int {
@@ -64,10 +69,11 @@ class UserPreferences(
     }
 
     fun load(key: Int, defaultValue: Int): Int {
-        return if (context != null)
+        return if (context != null) {
             load(getString(context, key), defaultValue)
-        else
+        } else {
             defaultValue
+        }
     }
 
     private fun save(key: String, value: Boolean) {
@@ -78,22 +84,25 @@ class UserPreferences(
     }
 
     fun save(key: Int, value: Boolean) {
-        if (context != null)
+        if (context != null) {
             save(getString(context, key), value)
+        }
     }
 
     private fun load(key: String, defaultValue: Boolean): Boolean {
         val value = handle?.getBoolean(key, defaultValue)
-        return if (value != null)
+        return if (value != null) {
             value
-        else
+        } else {
             defaultValue
+        }
     }
 
     fun load(key: Int, defaultValue: Boolean): Boolean {
-        return if (context != null)
+        return if (context != null) {
             load(getString(context, key), defaultValue)
-        else
+        } else {
             defaultValue
+        }
     }
 }

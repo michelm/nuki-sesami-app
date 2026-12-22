@@ -1,10 +1,6 @@
 package com.example.nuki_sesami_app.ui.views
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +13,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.AndroidUriHandler
@@ -27,25 +27,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.nuki_sesami_app.BuildConfig
-import com.example.nuki_sesami_app.ui.misc.LinkedAnnotatedString
 import com.example.nuki_sesami_app.R
+import com.example.nuki_sesami_app.ui.misc.LinkedAnnotatedString
 
 @Composable
-fun AboutDialogEntry(
-    caption: String,
-    value: String
-) {
-    Row(verticalAlignment = Alignment.CenterVertically
+fun AboutDialogEntry(caption: String, value: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("${caption}: ")
+        Text("$caption: ")
         Text(value, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
-fun AboutDialog(
-    onDismissRequest: () -> Unit,
-) {
+fun AboutDialog(onDismissRequest: () -> Unit) {
     val version by remember { mutableStateOf(BuildConfig.VERSION_NAME) }
     val build by remember { mutableStateOf(BuildConfig.BUILD_TYPE) }
     val text = stringResource(R.string.about_view_description)
@@ -53,7 +49,7 @@ fun AboutDialog(
     val annotatedText = LinkedAnnotatedString(
         source = text,
         segment = "nuki-sesami-app",
-        link = url,
+        link = url
     ).create()
     val richText by remember { mutableStateOf(annotatedText) }
     val uriHandler = AndroidUriHandler(LocalContext.current)
@@ -65,16 +61,16 @@ fun AboutDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(16.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.Start,
+                horizontalAlignment = Alignment.Start
             ) {
                 Text(
                     stringResource(R.string.about_view_description_caption),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge
                 )
 
                 HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)
@@ -96,11 +92,11 @@ fun AboutDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     TextButton(
                         onClick = { onDismissRequest() },
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(8.dp)
                     ) {
                         Text("Close")
                     }
