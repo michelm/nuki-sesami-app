@@ -17,17 +17,29 @@ class LinkedAnnotatedString(
 
     @Composable
     fun create(): AnnotatedString {
-        val tagStart = source.indexOf(segment) // start of span marked by 'segment'
-        val tagEnd = tagStart + segment.length // end of span marked by 'segment'
         val builder = AnnotatedString.Builder()
         builder.append(source) // load current text into the builder
 
+        val tagStart = if (segment.isEmpty()) -1 else source.indexOf(segment)
+        if (tagStart < 0) {
+            builder.addStyle(
+                SpanStyle(color = MaterialTheme.colorScheme.onSurface),
+                0,
+                source.length
+            )
+            return builder.toAnnotatedString()
+        }
+
+        val tagEnd = tagStart + segment.length
+
         // prefix
-        builder.addStyle(
-            SpanStyle(color = MaterialTheme.colorScheme.onSurface),
-            0,
-            tagStart
-        )
+        if (tagStart > 0) {
+            builder.addStyle(
+                SpanStyle(color = MaterialTheme.colorScheme.onSurface),
+                0,
+                tagStart
+            )
+        }
 
         // segment
         builder.addStyle(
@@ -40,11 +52,13 @@ class LinkedAnnotatedString(
         )
 
         // postfix
-        builder.addStyle(
-            SpanStyle(color = MaterialTheme.colorScheme.onSurface),
-            tagEnd,
-            source.length
-        )
+        if (tagEnd < source.length) {
+            builder.addStyle(
+                SpanStyle(color = MaterialTheme.colorScheme.onSurface),
+                tagEnd,
+                source.length
+            )
+        }
 
         // link can be accessed using LINK_TAG_URL
         builder.addStringAnnotation(
