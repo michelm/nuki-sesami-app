@@ -1,5 +1,6 @@
 package com.example.nuki_sesami_app.ui.views
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -17,11 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.AndroidUriHandler
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,8 +53,8 @@ fun AboutDialog(onDismissRequest: () -> Unit) {
         segment = "nuki-sesami-app",
         link = url
     ).create()
-    val richText by remember { mutableStateOf(annotatedText) }
-    val uriHandler = AndroidUriHandler(LocalContext.current)
+    val uriHandler = LocalUriHandler.current
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     Dialog(
         onDismissRequest = { onDismissRequest() }
@@ -76,11 +78,26 @@ fun AboutDialog(onDismissRequest: () -> Unit) {
                 HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.padding(2.dp))
 
-                ClickableText(
-                    modifier = Modifier.padding(1.dp),
-                    text = richText,
+                Text(
+                    modifier = Modifier
+                        .padding(1.dp)
+                        .pointerInput(annotatedText, uriHandler) {
+                            detectTapGestures { offset ->
+                                val layout = textLayoutResult ?: return@detectTapGestures
+                                val position = layout.getOffsetForPosition(offset)
+                                annotatedText
+                                    .getStringAnnotations(
+                                        tag = LinkedAnnotatedString.LINK_TAG_URL,
+                                        start = position,
+                                        end = position
+                                    )
+                                    .firstOrNull()
+                                    ?.let { uriHandler.openUri(it.item) }
+                            }
+                        },
+                    text = annotatedText,
                     style = MaterialTheme.typography.bodyMedium,
-                    onClick = { uriHandler.openUri(url) }
+                    onTextLayout = { textLayoutResult = it }
                 )
 
                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.onSurface)
