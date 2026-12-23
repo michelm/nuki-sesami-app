@@ -1,13 +1,17 @@
 package com.example.nuki_sesami_app.ui.views
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Person
@@ -19,16 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -52,12 +54,24 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_MQTT_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_BLUETOOTH_CHANNEL
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_MQTT_PORT
 import com.example.nuki_sesami_app.base.UserPreferences
+import java.net.URI
+import java.net.URISyntaxException
+
+private val NUKI_DEVICE_ID_REGEX = Regex("^[0-9A-Fa-f]{1,8}$")
 
 fun isValidNukiDeviceIDArg(arg: String): Boolean {
+    return NUKI_DEVICE_ID_REGEX.matches(arg)
+}
+
+fun isValidMqttHostnameArg(arg: String): Boolean {
+    val trimmed = arg.trim()
+    if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) {
+        return false
+    }
     return try {
-        arg.toLong(radix = 16) // throws exception when not a valid hexadecimal
-        true
-    } catch (_: NumberFormatException) {
+        val uri = URI("tcp://$trimmed:$NUKI_SESAMI_DEFAULT_MQTT_PORT")
+        !uri.host.isNullOrBlank() && uri.port == NUKI_SESAMI_DEFAULT_MQTT_PORT
+    } catch (_: URISyntaxException) {
         false
     }
 }
@@ -158,7 +172,7 @@ fun SettingsViewNukiDeviceID(preferences: UserPreferences) {
             )
         )
     }
-    var validNukiDeviceID by remember { mutableStateOf(true) }
+    var validNukiDeviceID by remember { mutableStateOf(isValidNukiDeviceIDArg(nukiDeviceID)) }
 
     TextField(
         value = nukiDeviceID,
@@ -213,17 +227,22 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
             )
         )
     }
-    var validPort by remember { mutableStateOf(true) }
+    var validHost by remember { mutableStateOf(isValidMqttHostnameArg(host)) }
+    var validPort by remember { mutableStateOf(parseMqttPortArg(port.toIntOrNull()) != null) }
     var passwordVisible by remember { mutableStateOf(false) }
 
     TextField(
         value = host,
         onValueChange = {
             host = it
-            preferences.save(R.string.preferences_key_mqtt_hostname, host)
+            validHost = isValidMqttHostnameArg(it)
+            if (validHost) {
+                preferences.save(R.string.preferences_key_mqtt_hostname, it.trim())
+            }
         },
         label = { Text(stringResource(R.string.settings_label_mqtt_hostname)) },
         singleLine = true,
+        isError = !validHost,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
     )
 
@@ -283,7 +302,7 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
 }
 
 @Composable
-fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> Unit, deviceDialogVisible: Boolean) {
+fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> Unit) {
     var device by remember {
         mutableStateOf(
             preferences.load(
@@ -300,9 +319,9 @@ fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> 
             ).toString()
         )
     }
-    var validChannel by remember { mutableStateOf(true) }
+    var validChannel by remember { mutableStateOf(parseBluetoothChannelArg(channel.toIntOrNull()) != null) }
     val prefKeyBluetoothDevice = stringResource(R.string.preferences_key_bluetooth_device)
-    val localFocusManager = LocalFocusManager.current
+    val deviceInteractionSource = remember { MutableInteractionSource() }
 
     DisposableEffect(preferences, prefKeyBluetoothDevice) {
         val unsubscribe = preferences.subscribe { key, value ->
@@ -315,18 +334,18 @@ fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> 
         }
     }
 
+    LaunchedEffect(deviceInteractionSource) {
+        deviceInteractionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Release) {
+                showDeviceDialog()
+            }
+        }
+    }
+
     TextField(
         value = device,
-        modifier = Modifier.onFocusChanged {
-            if (it.isFocused) {
-                showDeviceDialog()
-
-                if (!deviceDialogVisible) {
-                    localFocusManager.moveFocus(FocusDirection.Next)
-                }
-            }
-        },
-        onValueChange = { device = it },
+        onValueChange = {},
+        interactionSource = deviceInteractionSource,
         label = { Text(stringResource(R.string.settings_label_bluetooth_device)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -367,7 +386,9 @@ fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefer
 
     Box {
         Column(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -392,8 +413,7 @@ fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefer
                 if (preferBluetooth) {
                     SettingsViewBluetooth(
                         preferences = preferences,
-                        showDeviceDialog = { showBluetoothDeviceDialog = true },
-                        deviceDialogVisible = showBluetoothDeviceDialog
+                        showDeviceDialog = { showBluetoothDeviceDialog = true }
                     )
                 } else {
                     SettingsViewMqtt(

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import com.example.nuki_sesami_app.base.ObservableState
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.ui.misc.observeAsState
+import com.example.nuki_sesami_app.ui.views.isValidMqttHostnameArg
 import com.example.nuki_sesami_app.ui.views.isValidNukiDeviceIDArg
 import com.example.nuki_sesami_app.ui.views.parseBluetoothChannelArg
 import com.example.nuki_sesami_app.ui.views.parseMqttPortArg
@@ -145,8 +146,23 @@ class ObservableStateAndPreferencesTest {
     fun settingsValidatorsAcceptValidAndRejectInvalidInputs() {
         assertTrue(isValidNukiDeviceIDArg("3807B7EC"))
         assertTrue(isValidNukiDeviceIDArg("deadbeef"))
+        assertTrue(isValidNukiDeviceIDArg("1A"))
+        assertFalse(isValidNukiDeviceIDArg("-1"))
+        assertFalse(isValidNukiDeviceIDArg("+1"))
+        assertFalse(isValidNukiDeviceIDArg("123456789"))
+        assertFalse(isValidNukiDeviceIDArg("3807 B7EC"))
         assertFalse(isValidNukiDeviceIDArg("ZZZZ"))
         assertFalse(isValidNukiDeviceIDArg(""))
+
+        assertTrue(isValidMqttHostnameArg("192.168.1.10"))
+        assertTrue(isValidMqttHostnameArg("mqtt.local"))
+        assertTrue(isValidMqttHostnameArg("broker-01.example.com"))
+        assertTrue(isValidMqttHostnameArg("[::1]"))
+        assertFalse(isValidMqttHostnameArg(""))
+        assertFalse(isValidMqttHostnameArg("   "))
+        assertFalse(isValidMqttHostnameArg("bad host"))
+        assertFalse(isValidMqttHostnameArg("host:1883"))
+        assertFalse(isValidMqttHostnameArg("http://host"))
 
         assertEquals(1883, parseMqttPortArg(1883))
         assertEquals(1, parseMqttPortArg(1))

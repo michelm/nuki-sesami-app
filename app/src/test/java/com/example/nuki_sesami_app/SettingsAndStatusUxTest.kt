@@ -1,0 +1,159 @@
+package com.example.nuki_sesami_app
+
+import android.Manifest
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.state.DoorState
+import com.example.nuki_sesami_app.ui.misc.requiredAppPermissions
+import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
+import com.example.nuki_sesami_app.ui.views.DetailedStatusView
+import com.example.nuki_sesami_app.ui.views.MainScreen
+import com.example.nuki_sesami_app.ui.views.SettingsView
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SettingsAndStatusUxTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun togglingHoldDoesNotTriggerSpuriousReconnectAfterVisitingSettings() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(*requiredAppPermissions())
+        val prefs = UserPreferences(app).apply {
+            save(R.string.preferences_key_prefer_bluetooth, false)
+            save(R.string.preferences_key_mqtt_hostname, "192.168.1.50")
+        }
+
+        var connectionCreations = 0
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = "3807B7EC",
+            uiDispatcher = { it() },
+            connectionFactory = {
+                connectionCreations += 1
+                FakeConnection().apply {
+                    onStart = {
+                        setConnected(true)
+                        emit("sesami/3807B7EC/state", DoorState.Closed.value.toString())
+                    }
+                }
+            }
+        )
+        client.configure(prefs)
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                MainScreen(preferences = prefs, sesami = client, modifier = Modifier)
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(1, connectionCreations)
+
+        // Toggle Hold on LogicalView, visit Settings without changing settings, then return Home
+        composeRule.onNode(isToggleable()).performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithContentDescription("Home").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, connectionCreations)
+
+        // Now modify an actual setting in Settings and return Home -> should reconnect
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("MQTT Hostname").performTextReplacement("10.0.0.5")
+        composeRule.onNodeWithContentDescription("Home").performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, connectionCreations)
+    }
+
+    @Test
+    fun settingsViewAndDetailedStatusViewProvideScrollableContainers() {
+        val app = RuntimeEnvironment.getApplication()
+        val fake = FakeConnection()
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = "3807B7EC",
+            uiDispatcher = { it() },
+            connectionFactory = { fake }
+        )
+        client.activate()
+        fake.setError("Long error line 1\nLong error line 2\nLong error line 3")
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                DetailedStatusView(sesami = client, modifier = Modifier)
+            }
+        }
+        composeRule.onNode(hasScrollAction()).assertExists()
+    }
+
+    @Test
+    fun settingsViewValidatesHostnameAndOpensBluetoothDialogRepeatedly() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        val prefs = UserPreferences(app).apply {
+            save(R.string.preferences_key_prefer_bluetooth, false)
+            save(R.string.preferences_key_mqtt_hostname, "192.168.1.50")
+        }
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = "3807B7EC",
+            uiDispatcher = { it() },
+            connectionFactory = { FakeConnection() }
+        )
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                SettingsView(sesami = client, modifier = Modifier, preferences = prefs)
+            }
+        }
+
+        composeRule.onNode(hasScrollAction()).assertExists()
+
+        // Invalid hostname must not overwrite saved preference
+        composeRule.onNodeWithText("MQTT Hostname").performTextReplacement("invalid host")
+        assertEquals(
+            "192.168.1.50",
+            prefs.load(R.string.preferences_key_mqtt_hostname, "")
+        )
+
+        // Valid hostname persists trimmed value
+        composeRule.onNodeWithText("MQTT Hostname").performTextReplacement("broker.local")
+        assertEquals(
+            "broker.local",
+            prefs.load(R.string.preferences_key_mqtt_hostname, "")
+        )
+
+        // Switch to Bluetooth mode and tap Bluetooth Device field twice to verify dialog re-opens
+        composeRule.onNode(isToggleable()).performClick()
+        composeRule.onNodeWithText("Bluetooth Device").performClick()
+        composeRule.onNodeWithText("Select Device").assertIsDisplayed()
+        composeRule.onNodeWithText("cancel").performClick()
+
+        composeRule.onNodeWithText("Bluetooth Device").performClick()
+        composeRule.onNodeWithText("Select Device").assertIsDisplayed()
+        composeRule.onNodeWithText("cancel").performClick()
+    }
+}
