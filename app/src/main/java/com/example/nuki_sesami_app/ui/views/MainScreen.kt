@@ -89,19 +89,10 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
     var appBarTitleRID by remember { mutableIntStateOf(R.string.app_bar_title_home) }
     var settingsChanged by remember { mutableStateOf(false) }
     val openAboutDialog = remember { mutableStateOf(false) }
-    val requestAppPermissions = remember { mutableStateOf(true) }
     val sesamiConnected by sesami.connected.observeAsState()
 
-    if (requestAppPermissions.value) {
-        RequestAppPermissions { granted ->
-            if (granted) {
-                sesami.activate()
-            } else {
-                // TODO: show warning?
-            }
-        }
-
-        requestAppPermissions.value = false
+    RequestAppPermissions {
+        sesami.activate()
     }
 
     val changeView = fun (next: ViewSelected, titleID: Int): Int {
