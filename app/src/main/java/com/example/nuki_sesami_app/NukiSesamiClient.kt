@@ -153,6 +153,11 @@ open class NukiSesamiClient(
                 }
             }
         )
+
+        uiDispatcher {
+            connected.value = connection.connected.value
+            connectionError.value = connection.error.value
+        }
     }
 
     open fun activate() {
