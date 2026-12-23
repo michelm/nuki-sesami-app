@@ -125,9 +125,11 @@ class BluetoothServiceIoTest {
             service.subscribe { topic, msg ->
                 synchronized(received) {
                     received[topic] = msg
-                }
-                if (topic == "sesami/3807B7EC/version" && msg == "3.1.0-β") {
-                    secondFrameLatch.countDown()
+                    if (received["sesami/3807B7EC/version"] == "3.1.0-β" &&
+                        topic == "sesami/3807B7EC/relay/openclose"
+                    ) {
+                        secondFrameLatch.countDown()
+                    }
                 }
             }
 

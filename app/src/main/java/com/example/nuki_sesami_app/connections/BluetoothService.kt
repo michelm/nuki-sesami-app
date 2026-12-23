@@ -159,22 +159,22 @@ class BluetoothService internal constructor(
                 readLoop(transport.inputStream)
 
                 if (!closed) {
-                    connected.value = false
                     error.value = "Bluetooth connection closed by remote device"
+                    connected.value = false
                     Log.d("bluetooth", "remote closed($name, $address, $channel)")
                 }
             } catch (e: IOException) {
                 timeoutJob.cancel()
                 if (!closed && !timedOut) {
-                    connected.value = false
                     error.value = e.toString()
+                    connected.value = false
                     Log.e("bluetooth", "io failed($name, $address, $channel)", e)
                 }
             } catch (e: SecurityException) {
                 timeoutJob.cancel()
                 if (!closed) {
-                    connected.value = false
                     error.value = e.toString()
+                    connected.value = false
                     Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
                 }
             } finally {
@@ -331,8 +331,8 @@ class BluetoothService internal constructor(
             } catch (e: IOException) {
                 Log.e("bluetooth", "publish($topic, $value) failed", e)
                 if (!closed) {
-                    connected.value = false
                     error.value = "publish($topic, $value) failed: $e"
+                    connected.value = false
                 }
             }
         }
