@@ -6,38 +6,40 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.lifecycleScope
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 import com.example.nuki_sesami_app.ui.views.MainScreen
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private lateinit var preferences: UserPreferences
-    private lateinit var sesami: NukiSesamiClient
+    internal lateinit var sesami: NukiSesamiClient
+        private set
+
+    internal open fun createSesamiClient(bluetoothManager: BluetoothManager?): NukiSesamiClient {
+        return NukiSesamiClient(this, bluetoothManager?.adapter, lifecycleScope)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        preferences = UserPreferences(this)
+
+        if (!NUKI_SESAMI_DEMO_ENABLED) {
+            preferences.save(R.string.preferences_key_simulation_mode, false)
+        }
+
+        sesami = createSesamiClient(bluetoothManager)
+        // REMARK uncomment to force simulation, bluetooth or mqtt mode:
+        // preferences.save(R.string.preferences_key_simulation_mode, true)
+        // preferences.save(R.string.preferences_key_prefer_bluetooth, false)
+        sesami.configure(preferences)
+
         setContent {
-            val context = LocalContext.current
-            val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-            val coroutineScope = rememberCoroutineScope()
-
-            preferences = UserPreferences(context)
-
-            if (!NUKI_SESAMI_DEMO_ENABLED) {
-                preferences.save(R.string.preferences_key_simulation_mode, false)
-            }
-
-            sesami = NukiSesamiClient(context, manager.adapter, coroutineScope)
-            // REMARK uncomment to force simulation, bluetooth or mqtt mode:
-            // preferences.save(R.string.preferences_key_simulation_mode, true)
-            // preferences.save(R.string.preferences_key_prefer_bluetooth, false)
-            sesami.configure(preferences)
-
             NukiSesamiAppTheme {
                 MainScreen(
                     preferences = preferences,
@@ -46,5 +48,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (::sesami.isInitialized) {
+            sesami.deactivate()
+        }
+        super.onDestroy()
     }
 }
