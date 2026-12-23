@@ -1,5 +1,11 @@
 package com.example.nuki_sesami_app
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.connections.NukiSesamiConnection
@@ -8,9 +14,12 @@ import com.example.nuki_sesami_app.state.DoorMode
 import com.example.nuki_sesami_app.state.DoorSensorState
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
+import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
+import com.example.nuki_sesami_app.ui.views.LogicalView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -52,6 +61,9 @@ internal class FakeConnection : NukiSesamiConnection() {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class NukiSesamiClientTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
     private val deviceId = "3807B7EC"
 
     private fun createClient(fake: FakeConnection): NukiSesamiClient {
@@ -246,5 +258,61 @@ class NukiSesamiClientTest {
         assertFalse(client.activated.value)
         assertFalse(client.connected.value)
         assertTrue(client.connectionError.value.isNotBlank())
+    }
+
+    @Test
+    fun midSessionDisconnectResetsTelemetryStateAndPreservesError() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+
+        fake.setConnected(true)
+        fake.emit("sesami/$deviceId/version", "3.1.0")
+        fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+        fake.emit("sesami/$deviceId/mode", DoorMode.OpenClose.value.toString())
+        fake.emit("nuki/$deviceId/state", LockState.Locked.value.toString())
+        fake.emit("nuki/$deviceId/doorsensorState", DoorSensorState.DoorClosed.value.toString())
+
+        assertEquals(DoorAction.Open, client.doorAction.value)
+
+        fake.setConnected(false)
+        fake.setError("connection lost")
+
+        assertFalse(client.connected.value)
+        assertEquals("connection lost", client.connectionError.value)
+        assertEquals(DoorState.Unknown, client.doorState.value)
+        assertEquals(DoorMode.Unknown, client.doorMode.value)
+        assertEquals(DoorAction.None, client.doorAction.value)
+        assertEquals(DoorSensorState.Unknown, client.doorSensor.value)
+        assertEquals(LockState.Undefined, client.lockState.value)
+        assertEquals("0.0.0", client.version.value)
+    }
+
+    @Test
+    fun logicalViewDisablesControlsAfterMidSessionDisconnect() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+        fake.setConnected(true)
+        fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                LogicalView(
+                    sesami = client,
+                    modifier = Modifier,
+                    preferences = UserPreferences()
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("open").assertIsEnabled()
+        composeRule.onNode(isToggleable()).assertIsEnabled()
+
+        fake.setConnected(false)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("---").assertIsNotEnabled()
+        composeRule.onNode(isToggleable()).assertIsNotEnabled()
     }
 }

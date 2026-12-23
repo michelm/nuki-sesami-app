@@ -104,7 +104,7 @@ fun LogicalView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefere
                 modifier = Modifier
                     .padding(20.dp)
                     .size(210.dp),
-                enabled = action != DoorAction.None,
+                enabled = connected && action != DoorAction.None,
                 onClick = {
                     when (action) {
                         DoorAction.None -> { /* no action */ }
@@ -130,7 +130,7 @@ fun LogicalView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefere
         ) {
             Switch(
                 modifier = Modifier.padding(end = 5.dp),
-                enabled = action == DoorAction.Open,
+                enabled = connected && action == DoorAction.Open,
                 checked = hold,
                 onCheckedChange = {
                     hold = it
