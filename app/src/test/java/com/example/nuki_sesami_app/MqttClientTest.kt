@@ -4,6 +4,7 @@ import com.example.nuki_sesami_app.connections.MqttClient
 import java.net.ServerSocket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,5 +147,19 @@ class MqttClientTest {
         assertTrue(client.error.value.isNotBlank())
         client.start()
         client.close()
+    }
+
+    @Test
+    fun clientIdIsUniquePerInstanceWithExpectedPrefix() {
+        val first = MqttClient("127.0.0.1", 1883, "android", "", "3807B7EC", autoStart = false)
+        val second = MqttClient("127.0.0.1", 1883, "android", "", "3807B7EC", autoStart = false)
+
+        val pattern = Regex("^nuki-sesami-app-[0-9a-f]{8}$")
+        assertTrue("Unexpected clientID format: ${first.clientID}", pattern.matches(first.clientID))
+        assertTrue("Unexpected clientID format: ${second.clientID}", pattern.matches(second.clientID))
+        assertNotEquals(first.clientID, second.clientID)
+
+        first.close()
+        second.close()
     }
 }

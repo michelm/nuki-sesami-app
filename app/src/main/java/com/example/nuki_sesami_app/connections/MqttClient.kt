@@ -5,6 +5,7 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_MQTT_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_MQTT_PORT
 import java.net.URI
 import java.net.URISyntaxException
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import org.eclipse.paho.mqttv5.client.IMqttToken
 import org.eclipse.paho.mqttv5.client.MqttActionListener
@@ -25,7 +26,7 @@ class MqttClient(
     private val nukiDeviceID: String,
     autoStart: Boolean = true
 ) : NukiSesamiConnection() {
-    private val clientID = "nuki-sesami-app"
+    internal val clientID: String = "nuki-sesami-app-${UUID.randomUUID().toString().replace("-", "").take(8)}"
 
     @Volatile
     private var closed = false

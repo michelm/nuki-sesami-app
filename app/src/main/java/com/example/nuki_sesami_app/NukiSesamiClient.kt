@@ -113,11 +113,23 @@ open class NukiSesamiClient(
         }
     }
 
+    private fun resetTelemetryState() {
+        doorState.value = DoorState.Unknown
+        doorMode.value = DoorMode.Unknown
+        doorAction.value = DoorAction.None
+        doorSensor.value = DoorSensorState.Unknown
+        lockState.value = LockState.Undefined
+        version.value = "0.0.0"
+    }
+
     private fun connectorSubscribe(connection: NukiSesamiConnection) {
         connectionSubscriptions.add(
             connection.connected.subscribe { value ->
                 uiDispatcher {
                     connected.value = value
+                    if (!value) {
+                        resetTelemetryState()
+                    }
                 }
             }
         )
@@ -194,12 +206,7 @@ open class NukiSesamiClient(
         connectionSubscriptions.clear()
         connection?.close()
         connection = null
-        doorState.value = DoorState.Unknown
-        doorMode.value = DoorMode.Unknown
-        doorAction.value = DoorAction.None
-        doorSensor.value = DoorSensorState.Unknown
-        lockState.value = LockState.Undefined
-        version.value = "0.0.0"
+        resetTelemetryState()
         connected.value = false
         connectionError.value = ""
         activated.value = false
