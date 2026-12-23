@@ -16,7 +16,7 @@ A full description of the _Nuki Sesami_ service, its requirements, and setup can
 
 The following requirements apply to **nuki-sesami-app**:
 
-- Android **10** (API 29) or higher (Android **12+** recommended for Bluetooth)
+- Android **12** (API 31) or higher
 - **Bluetooth mode**: Bluetooth enabled, **Nearby devices** permission granted, and the smartphone paired with the Raspberry Pi
 - **MQTT mode**: Wi-Fi / local network access to the Mosquitto MQTT broker
 
@@ -82,7 +82,7 @@ The top app bar provides quick access to all views and connection controls:
 
 ## Development and Building from Source
 
-The app is built with Kotlin and Jetpack Compose (`compileSdk = 35`, `targetSdk = 34`, `minSdk = 29`) using the included Gradle 8.9 wrapper and JDK 11+.
+The app is built with Kotlin and Jetpack Compose (`compileSdk = 35`, `targetSdk = 34`, `minSdk = 31`) using the included Gradle 8.9 wrapper and JDK 17+.
 
 Open the project in Android Studio, or build and run unit tests from the command line:
 
