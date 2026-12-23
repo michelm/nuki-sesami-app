@@ -89,7 +89,8 @@ open class NukiSesamiClient(
             mqttPort,
             mqttUsername,
             mqttPassword,
-            nukiDeviceID
+            nukiDeviceID,
+            autoStart = false
         )
     }
 
@@ -101,7 +102,8 @@ open class NukiSesamiClient(
                 coroutineScope = coroutineScope,
                 nukiDeviceID = nukiDeviceID,
                 address = bluetoothAddress,
-                channel = bluetoothChannel
+                channel = bluetoothChannel,
+                autoStart = false
             )
         } catch (e: BluetoothServiceError) {
             Log.e("bluetooth", "activate failed", e)
@@ -166,14 +168,25 @@ open class NukiSesamiClient(
         }
 
         deactivate()
-        connection = connectionFactory?.invoke(connectionType.value) ?: when (connectionType.value) {
-            ConnectionType.MQTT -> getMqttClient()
-            ConnectionType.Bluetooth -> getBluetoothService()
-            ConnectionType.Simulated -> DummyConnection(coroutineScope, nukiDeviceID)
+        val newConnection = if (connectionFactory != null) {
+            connectionFactory.invoke(connectionType.value)
+        } else {
+            when (connectionType.value) {
+                ConnectionType.MQTT -> getMqttClient()
+                ConnectionType.Bluetooth -> getBluetoothService()
+                ConnectionType.Simulated -> DummyConnection(coroutineScope, nukiDeviceID, autoStart = false)
+            }
         }
 
-        connection?.let { connectorSubscribe(it) }
+        if (newConnection == null) {
+            activated.value = false
+            return
+        }
+
+        connection = newConnection
+        connectorSubscribe(newConnection)
         activated.value = true
+        newConnection.start()
     }
 
     open fun deactivate() {

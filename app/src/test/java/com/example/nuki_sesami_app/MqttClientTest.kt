@@ -2,6 +2,7 @@ package com.example.nuki_sesami_app
 
 import com.example.nuki_sesami_app.connections.MqttClient
 import java.net.ServerSocket
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,5 +98,53 @@ class MqttClientTest {
 
         sesami.openDoor(hold = false)
         sesami.deactivate()
+    }
+
+    @Test
+    fun connectionOptionsEnableAutomaticReconnectAndExpectedTopics() {
+        val client = MqttClient(
+            hostname = "127.0.0.1",
+            port = 1883,
+            username = "android",
+            passwd = "secret",
+            nukiDeviceID = "3807B7EC",
+            autoStart = false
+        )
+
+        val options = client.buildConnectionOptions()
+        assertTrue(options.isAutomaticReconnect)
+        assertEquals(60, options.keepAliveInterval)
+        assertEquals("android", options.userName)
+        assertEquals("secret", options.password.decodeToString())
+
+        assertEquals(
+            listOf(
+                "nuki/3807B7EC/state",
+                "nuki/3807B7EC/doorsensorState",
+                "sesami/3807B7EC/state",
+                "sesami/3807B7EC/mode",
+                "sesami/3807B7EC/version"
+            ),
+            client.subscriptionTopics()
+        )
+        client.close()
+    }
+
+    @Test
+    fun deferredAutoStartOnlyStartsWhenStartCalledAndIsIdempotent() {
+        val client = MqttClient(
+            hostname = "",
+            port = 1883,
+            username = "android",
+            passwd = "",
+            nukiDeviceID = "3807B7EC",
+            autoStart = false
+        )
+
+        assertEquals("", client.error.value)
+        client.start()
+        assertTrue(client.error.value.isNotBlank())
+        client.start()
+        client.close()
     }
 }
