@@ -19,7 +19,9 @@ import org.robolectric.annotation.Config
 
 internal class FakeConnection : NukiSesamiConnection() {
     val published = mutableListOf<Pair<String, String>>()
+    var startedCount = 0
     var closedCount = 0
+    var onStart: (() -> Unit)? = null
 
     fun setConnected(value: Boolean) {
         connected.value = value
@@ -31,6 +33,11 @@ internal class FakeConnection : NukiSesamiConnection() {
 
     fun emit(topic: String, payload: String) {
         notify(topic, payload)
+    }
+
+    override fun start() {
+        startedCount += 1
+        onStart?.invoke()
     }
 
     override fun close() {
@@ -170,5 +177,74 @@ class NukiSesamiClientTest {
         prefs.save(R.string.preferences_key_simulation_mode, true)
         client.configure(prefs)
         assertEquals(ConnectionType.Simulated, client.connectionType.value)
+    }
+
+    @Test
+    fun activateSubscribesBeforeStartingConnection() {
+        val fake = FakeConnection()
+        fake.onStart = {
+            fake.setConnected(true)
+            fake.emit("sesami/$deviceId/version", "3.1.0")
+            fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+        }
+        val client = createClient(fake)
+
+        client.activate()
+
+        assertEquals(1, fake.startedCount)
+        assertTrue(client.activated.value)
+        assertTrue(client.connected.value)
+        assertEquals("3.1.0", client.version.value)
+        assertEquals(DoorState.Closed, client.doorState.value)
+        assertEquals(DoorAction.Open, client.doorAction.value)
+    }
+
+    @Test
+    fun activateRemainsInactiveWhenConnectionCreationFailsAndAllowsRetry() {
+        val context = RuntimeEnvironment.getApplication()
+        val fake = FakeConnection()
+        var attempts = 0
+        val client = NukiSesamiClient(
+            context = context,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = deviceId,
+            uiDispatcher = { it() },
+            connectionFactory = {
+                attempts += 1
+                if (attempts == 1) null else fake
+            }
+        )
+
+        client.activate()
+        assertFalse(client.activated.value)
+        assertEquals(0, fake.startedCount)
+
+        client.activate()
+        assertTrue(client.activated.value)
+        assertEquals(1, fake.startedCount)
+    }
+
+    @Test
+    fun activateWithBluetoothFailurePreservesErrorAndRemainsInactive() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = UserPreferences(context).apply {
+            save(R.string.preferences_key_simulation_mode, false)
+            save(R.string.preferences_key_prefer_bluetooth, true)
+        }
+        val client = NukiSesamiClient(
+            context = context,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = deviceId,
+            uiDispatcher = { it() }
+        )
+        client.configure(prefs)
+
+        client.activate()
+
+        assertFalse(client.activated.value)
+        assertFalse(client.connected.value)
+        assertTrue(client.connectionError.value.isNotBlank())
     }
 }

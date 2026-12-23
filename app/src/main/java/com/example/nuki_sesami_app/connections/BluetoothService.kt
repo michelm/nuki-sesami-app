@@ -17,6 +17,7 @@ import com.google.gson.JsonSyntaxException
 import java.io.IOException
 import java.io.InputStream
 import java.lang.reflect.Method
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,59 +32,79 @@ class BluetoothService(
     private val nukiDeviceID: String,
     private var address: String = "",
     private var name: String = "",
-    val channel: Int = 4
+    val channel: Int = 4,
+    autoStart: Boolean = true
 ) : NukiSesamiConnection() {
     /** Send and receive RFCOMM data on this socket */
     private var socket = getBluetoothSocket()
 
     /** will be set to true when connection has been closed */
+    @Volatile
     private var closed = false
+
+    private val started = AtomicBoolean(false)
 
     /** contains to be processed received data */
     private var received: String = ""
 
     /** routine for connecting the socket */
-    private var connector: Job? = coroutineScope?.launch {
-        withContext(Dispatchers.IO) {
-            try {
-                Log.d("bluetooth", "connect($name, $address, $channel)")
-                socket.connect()
-                Log.d("bluetooth", "connected($name, $address, $channel)")
-            } catch (e: IOException) {
-                if (!closed) {
+    private var connector: Job? = null
+
+    /** routine for checking the connection state and receiving data from the socket */
+    private var receiver: Job? = null
+
+    init {
+        if (autoStart) {
+            start()
+        }
+    }
+
+    override fun start() {
+        if (closed || !started.compareAndSet(false, true)) {
+            return
+        }
+
+        connector = coroutineScope?.launch {
+            withContext(Dispatchers.IO) {
+                try {
+                    Log.d("bluetooth", "connect($name, $address, $channel)")
+                    socket.connect()
+                    Log.d("bluetooth", "connected($name, $address, $channel)")
+                } catch (e: IOException) {
+                    if (!closed) {
+                        connected.value = false
+                        error.value = e.toString()
+                        Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
+                    }
+                } catch (e: SecurityException) {
                     connected.value = false
                     error.value = e.toString()
                     Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
                 }
-            } catch (e: SecurityException) {
-                connected.value = false
-                error.value = e.toString()
-                Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
             }
         }
-    }
 
-    /** routine for checking the connection state and receiving data from the socket */
-    private var receiver: Job? = coroutineScope?.launch {
-        withContext(Dispatchers.IO) {
-            var connectAttempts = 0
-            while (true) {
-                delay(1000)
-                connected.value = socket.isConnected
+        receiver = coroutineScope?.launch {
+            withContext(Dispatchers.IO) {
+                var connectAttempts = 0
+                while (true) {
+                    delay(1000)
+                    connected.value = socket.isConnected
 
-                if (socket.isConnected) {
-                    try {
-                        receive(socket.inputStream)
-                    } catch (e: IOException) {
-                        connected.value = false
-                        error.value = e.toString()
-                    }
-                } else {
-                    connectAttempts += 1
+                    if (socket.isConnected) {
+                        try {
+                            receive(socket.inputStream)
+                        } catch (e: IOException) {
+                            connected.value = false
+                            error.value = e.toString()
+                        }
+                    } else {
+                        connectAttempts += 1
 
-                    if (connectAttempts == MAX_CONNECT_ATTEMPTS) {
-                        error.value = "Connect timeout ${MAX_CONNECT_ATTEMPTS}[s]"
-                        Log.d("bluetooth", "receiver connect timeout ${MAX_CONNECT_ATTEMPTS}[s]")
+                        if (connectAttempts == MAX_CONNECT_ATTEMPTS) {
+                            error.value = "Connect timeout ${MAX_CONNECT_ATTEMPTS}[s]"
+                            Log.d("bluetooth", "receiver connect timeout ${MAX_CONNECT_ATTEMPTS}[s]")
+                        }
                     }
                 }
             }

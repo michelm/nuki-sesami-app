@@ -15,6 +15,9 @@ abstract class NukiSesamiConnection {
     /** List of subscribers to message events */
     private val observers = CopyOnWriteArrayList<(String, String) -> Unit>()
 
+    /** Starts connecting/receiving once observers have been attached */
+    open fun start() {}
+
     /** Closes the connection with the server */
     abstract fun close()
 

@@ -5,6 +5,7 @@ import com.example.nuki_sesami_app.state.DoorRequestState
 import com.example.nuki_sesami_app.state.DoorSensorState
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -12,12 +13,27 @@ import kotlinx.coroutines.launch
 
 class DummyConnection(
     private val coroutineScope: CoroutineScope?,
-    private val nukiDeviceID: String
+    private val nukiDeviceID: String,
+    autoStart: Boolean = true
 ) : NukiSesamiConnection() {
     private var state = DoorState.Unknown
     private var worker: Job? = null
 
+    @Volatile
+    private var closed = false
+    private val started = AtomicBoolean(false)
+
     init {
+        if (autoStart) {
+            start()
+        }
+    }
+
+    override fun start() {
+        if (closed || !started.compareAndSet(false, true)) {
+            return
+        }
+
         notify("sesami/$nukiDeviceID/version", "0.0.0")
         notify("sesami/$nukiDeviceID/state", state.value)
         notify("sesami/$nukiDeviceID/mode", DoorMode.Unknown.value)
@@ -40,6 +56,7 @@ class DummyConnection(
     }
 
     override fun close() {
+        closed = true
         worker?.cancel()
     }
 

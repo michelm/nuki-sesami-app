@@ -5,6 +5,7 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_MQTT_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_MQTT_PORT
 import java.net.URI
 import java.net.URISyntaxException
+import java.util.concurrent.atomic.AtomicBoolean
 import org.eclipse.paho.mqttv5.client.IMqttToken
 import org.eclipse.paho.mqttv5.client.MqttActionListener
 import org.eclipse.paho.mqttv5.client.MqttAsyncClient
@@ -20,48 +21,80 @@ class MqttClient(
     private val hostname: String,
     private val port: Int,
     private val username: String,
-    passwd: String,
-    private val nukiDeviceID: String
+    private val passwd: String,
+    private val nukiDeviceID: String,
+    autoStart: Boolean = true
 ) : NukiSesamiConnection() {
     private val clientID = "nuki-sesami-app"
 
     @Volatile
     private var closed = false
+    private val started = AtomicBoolean(false)
 
     /** Contains the actual PAHO client handle */
     private var client: MqttAsyncClient? = null
 
     init {
+        if (autoStart) {
+            start()
+        }
+    }
+
+    override fun start() {
+        if (closed || !started.compareAndSet(false, true)) {
+            return
+        }
+
         val serverURI = buildServerURI(hostname, port)
         if (serverURI == null) {
             val msg = "invalid MQTT broker URI: host='$hostname', port=$port"
             Log.w("mqtt", msg)
             connected.value = false
             error.value = msg
-        } else {
-            val createdClient = try {
-                MqttAsyncClient(
-                    serverURI,
-                    clientID,
-                    MemoryPersistence()
-                )
-            } catch (e: IllegalArgumentException) {
-                Log.w("mqtt", "failed to initialize client for $serverURI: $e")
-                connected.value = false
-                error.value = "init failed: $e"
-                null
-            } catch (e: MqttException) {
-                Log.w("mqtt", "failed to initialize client for $serverURI: $e")
-                connected.value = false
-                error.value = "init failed: $e"
-                null
-            }
-
-            client = createdClient
-            if (createdClient != null) {
-                connectClient(createdClient, passwd)
-            }
+            return
         }
+
+        val createdClient = try {
+            MqttAsyncClient(
+                serverURI,
+                clientID,
+                MemoryPersistence()
+            )
+        } catch (e: IllegalArgumentException) {
+            Log.w("mqtt", "failed to initialize client for $serverURI: $e")
+            connected.value = false
+            error.value = "init failed: $e"
+            null
+        } catch (e: MqttException) {
+            Log.w("mqtt", "failed to initialize client for $serverURI: $e")
+            connected.value = false
+            error.value = "init failed: $e"
+            null
+        }
+
+        client = createdClient
+        if (createdClient != null) {
+            connectClient(createdClient)
+        }
+    }
+
+    internal fun buildConnectionOptions(): MqttConnectionOptions {
+        return MqttConnectionOptions().apply {
+            keepAliveInterval = 60
+            isAutomaticReconnect = true
+            userName = username
+            password = passwd.toByteArray()
+        }
+    }
+
+    internal fun subscriptionTopics(): List<String> {
+        return listOf(
+            "nuki/$nukiDeviceID/state",
+            "nuki/$nukiDeviceID/doorsensorState",
+            "sesami/$nukiDeviceID/state",
+            "sesami/$nukiDeviceID/mode",
+            "sesami/$nukiDeviceID/version"
+        )
     }
 
     private fun buildServerURI(host: String, brokerPort: Int): String? {
@@ -85,11 +118,9 @@ class MqttClient(
         }
 
         try {
-            activeClient.subscribe("nuki/$nukiDeviceID/state", 0)
-            activeClient.subscribe("nuki/$nukiDeviceID/doorsensorState", 0)
-            activeClient.subscribe("sesami/$nukiDeviceID/state", 0)
-            activeClient.subscribe("sesami/$nukiDeviceID/mode", 0)
-            activeClient.subscribe("sesami/$nukiDeviceID/version", 0)
+            subscriptionTopics().forEach { topic ->
+                activeClient.subscribe(topic, 0)
+            }
         } catch (e: MqttException) {
             Log.w("mqtt", "subscribe failed: $e")
             connected.value = false
@@ -97,7 +128,7 @@ class MqttClient(
         }
     }
 
-    private fun connectClient(activeClient: MqttAsyncClient, passwd: String) {
+    private fun connectClient(activeClient: MqttAsyncClient) {
         activeClient.setCallback(object : MqttCallback {
             override fun disconnected(disconnectResponse: MqttDisconnectResponse?) {
                 Log.w("mqtt", "disconnected: $disconnectResponse")
@@ -138,12 +169,7 @@ class MqttClient(
             }
         })
 
-        // ConnectOption is used to specify username and password
-        val options = MqttConnectionOptions()
-        options.keepAliveInterval = 60
-        options.userName = username
-        options.password = passwd.toByteArray()
-
+        val options = buildConnectionOptions()
         Log.i("mqtt", "connect(${activeClient.clientId}, ${activeClient.serverURI}), $options")
 
         try {
@@ -153,11 +179,6 @@ class MqttClient(
                 object : MqttActionListener {
                     override fun onSuccess(asyncActionToken: IMqttToken) {
                         Log.i("mqtt", "connected($username@$hostname:$port)")
-                        if (!closed) {
-                            connected.value = true
-                            error.value = ""
-                            subscribeTopics(activeClient)
-                        }
                     }
 
                     override fun onFailure(asyncActionToken: IMqttToken, exception: Throwable) {
