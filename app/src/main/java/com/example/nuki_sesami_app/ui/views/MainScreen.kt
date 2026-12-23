@@ -116,10 +116,14 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
         return titleID
     }
 
-    DisposableEffect(preferences) {
-        val unsubscribe = preferences.subscribe { _, _ -> // (key, value) arguments not used
-            // Remember settings have changed; use updated settings when leaving view
-            settingsChanged = true
+    val openHoldPreferenceKey = stringResource(R.string.preferences_key_switch_openhold)
+
+    DisposableEffect(preferences, openHoldPreferenceKey) {
+        val unsubscribe = preferences.subscribe { key, _ ->
+            if (key != openHoldPreferenceKey) {
+                // Remember settings have changed; use updated settings when leaving view
+                settingsChanged = true
+            }
         }
         onDispose {
             unsubscribe()

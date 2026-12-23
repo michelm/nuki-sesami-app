@@ -79,6 +79,7 @@ fun DetailedStatusView(sesami: NukiSesamiClient, modifier: Modifier = Modifier) 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.Start
@@ -159,9 +160,8 @@ fun DetailedStatusView(sesami: NukiSesamiClient, modifier: Modifier = Modifier) 
                 TextField(
                     modifier = Modifier
                         .padding(start = 5.dp, end = 5.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    value = connectionError.ifEmpty { "<none>" },
+                        .fillMaxWidth(),
+                    value = connectionError,
                     readOnly = true,
                     onValueChange = {},
                     label = { Text(stringResource(R.string.detailed_status_view_connection_error)) },
