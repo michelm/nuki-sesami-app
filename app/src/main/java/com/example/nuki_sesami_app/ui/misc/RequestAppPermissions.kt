@@ -10,20 +10,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 fun requiredAppPermissions(): Array<String> {
-    return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-        arrayOf(
-            android.Manifest.permission.INTERNET,
-            android.Manifest.permission.ACCESS_NETWORK_STATE,
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.BLUETOOTH_CONNECT
-        )
-    } else {
-        arrayOf(
-            android.Manifest.permission.INTERNET,
-            android.Manifest.permission.ACCESS_NETWORK_STATE,
-            android.Manifest.permission.BLUETOOTH
-        )
-    }
+    return arrayOf(
+        android.Manifest.permission.INTERNET,
+        android.Manifest.permission.ACCESS_NETWORK_STATE,
+        android.Manifest.permission.BLUETOOTH_SCAN,
+        android.Manifest.permission.BLUETOOTH_CONNECT
+    )
 }
 
 fun hasAppPermissions(context: Context, permissions: Array<String>): Boolean {

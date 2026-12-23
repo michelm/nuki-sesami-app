@@ -2,7 +2,6 @@ package com.example.nuki_sesami_app.ui.views
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
 import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -13,6 +12,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -28,16 +28,35 @@ fun BluetoothDeviceDialog(
     onDismiss: () -> Unit,
     onDeviceSelected: (SelectedBluetoothDevice) -> Unit
 ) {
-    if (ContextCompat.checkSelfPermission(
-            LocalContext.current,
-            Manifest.permission.BLUETOOTH_CONNECT
-        ) != PackageManager.PERMISSION_GRANTED
-    ) {
-        onDismiss()
+    val hasConnectPermission = ContextCompat.checkSelfPermission(
+        LocalContext.current,
+        Manifest.permission.BLUETOOTH_CONNECT
+    ) == PackageManager.PERMISSION_GRANTED
+
+    if (!hasConnectPermission) {
+        LaunchedEffect(Unit) {
+            onDismiss()
+        }
+        return
     }
 
-    val pairedDevices: Set<BluetoothDevice>? = bluetoothAdapter?.bondedDevices
-    val devices = pairedDevices?.toList() ?: emptyList()
+    val devices: List<SelectedBluetoothDevice>? = try {
+        bluetoothAdapter?.bondedDevices?.map { device ->
+            SelectedBluetoothDevice(
+                name = device.name ?: device.address,
+                address = device.address
+            )
+        } ?: emptyList()
+    } catch (_: SecurityException) {
+        null
+    }
+
+    if (devices == null) {
+        LaunchedEffect(Unit) {
+            onDismiss()
+        }
+        return
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -49,13 +68,11 @@ fun BluetoothDeviceDialog(
                 if (devices.isNotEmpty()) {
                     devices.forEach { device ->
                         Text(
-                            text = device.name ?: device.address,
+                            text = device.name,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    val name = device.name ?: device.address
-                                    val selected = SelectedBluetoothDevice(name, device.address)
-                                    onDeviceSelected(selected)
+                                    onDeviceSelected(device)
                                 }
                                 .padding(8.dp)
                         )

@@ -83,7 +83,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.nuki_sesami_app"
-        minSdk = 29
+        minSdk = 31
         targetSdk = 34
         versionCode = appVersionCode
         versionName = appVersionName
@@ -146,9 +146,9 @@ android {
         }
         managedDevices {
             localDevices {
-                create("pixel6Api29") {
+                create("pixel6Api31") {
                     device = "Pixel 6"
-                    apiLevel = 29
+                    apiLevel = 31
                     systemImageSource = "google"
                 }
                 create("pixel6Api34") {

@@ -105,7 +105,11 @@ class BluetoothService(
             throw BluetoothServiceError("got no bluetooth adapter")
         }
 
-        adapter.cancelDiscovery()
+        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            adapter.cancelDiscovery()
+        }
         val devices: Set<BluetoothDevice>? = adapter.bondedDevices
         val device: BluetoothDevice = devices?.firstOrNull { it.address == address || it.name == name }
             ?: throw BluetoothServiceError("device(name=$name, address=$address) not found")

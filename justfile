@@ -46,7 +46,7 @@ test-pixel7:
 
 # Run Gradle Managed Devices emulator tests (Legion T5 with KVM + RTX 3060)
 test-gmd:
-    ./gradlew pixel6Api29DebugAndroidTest pixel6Api34DebugAndroidTest
+    ./gradlew pixel6Api31DebugAndroidTest pixel6Api34DebugAndroidTest
 
 # Run live MQTTv5 integration test against containerized Mosquitto + nuki-sesami stack
 test-integration:
