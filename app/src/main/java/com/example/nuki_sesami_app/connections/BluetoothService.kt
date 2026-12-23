@@ -11,21 +11,65 @@ import androidx.core.app.ActivityCompat
 import com.example.nuki_sesami_app.errors.BluetoothServiceError
 import com.example.nuki_sesami_app.jsonrpc.DoorRequestMessage
 import com.example.nuki_sesami_app.jsonrpc.DoorRequestParams
+import com.example.nuki_sesami_app.jsonrpc.DoorStatus
+import com.example.nuki_sesami_app.jsonrpc.NukiStatus
+import com.example.nuki_sesami_app.jsonrpc.RelayStatus
 import com.example.nuki_sesami_app.jsonrpc.StatusMessage
+import com.example.nuki_sesami_app.jsonrpc.StatusParams
 import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
+import com.google.gson.JsonParseException
+import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStream
+import java.io.InputStreamReader
+import java.io.OutputStream
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-class BluetoothService(
+internal interface BluetoothTransport {
+    val isConnected: Boolean
+    val inputStream: InputStream
+    val outputStream: OutputStream
+
+    fun connect()
+
+    fun close()
+}
+
+internal class BluetoothSocketTransport(
+    private val context: Context,
+    private val socket: BluetoothSocket
+) : BluetoothTransport {
+    override val isConnected: Boolean
+        get() = socket.isConnected
+
+    override val inputStream: InputStream
+        get() = socket.inputStream
+
+    override val outputStream: OutputStream
+        get() = socket.outputStream
+
+    override fun connect() {
+        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("got no connect permission")
+        }
+        socket.connect()
+    }
+
+    override fun close() {
+        socket.close()
+    }
+}
+
+class BluetoothService internal constructor(
     val context: Context,
     val adapter: BluetoothAdapter?,
     val coroutineScope: CoroutineScope?,
@@ -33,10 +77,40 @@ class BluetoothService(
     private var address: String = "",
     private var name: String = "",
     val channel: Int = 4,
-    autoStart: Boolean = true
+    autoStart: Boolean = true,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val connectTimeoutMs: Long = MAX_CONNECT_ATTEMPTS * 1000L,
+    transportFactory: (() -> BluetoothTransport)? = null
 ) : NukiSesamiConnection() {
-    /** Send and receive RFCOMM data on this socket */
-    private var socket = getBluetoothSocket()
+    constructor(
+        context: Context,
+        adapter: BluetoothAdapter?,
+        coroutineScope: CoroutineScope?,
+        nukiDeviceID: String,
+        address: String = "",
+        name: String = "",
+        channel: Int = 4,
+        autoStart: Boolean = true
+    ) : this(
+        context = context,
+        adapter = adapter,
+        coroutineScope = coroutineScope,
+        nukiDeviceID = nukiDeviceID,
+        address = address,
+        name = name,
+        channel = channel,
+        autoStart = autoStart,
+        ioDispatcher = Dispatchers.IO,
+        connectTimeoutMs = MAX_CONNECT_ATTEMPTS * 1000L,
+        transportFactory = null
+    )
+
+    private val gson = Gson()
+    private val writeLock = Any()
+
+    /** Send and receive RFCOMM data on this transport */
+    private val transport: BluetoothTransport = transportFactory?.invoke()
+        ?: BluetoothSocketTransport(context, getBluetoothSocket())
 
     /** will be set to true when connection has been closed */
     @Volatile
@@ -44,14 +118,8 @@ class BluetoothService(
 
     private val started = AtomicBoolean(false)
 
-    /** contains to be processed received data */
-    private var received: String = ""
-
-    /** routine for connecting the socket */
-    private var connector: Job? = null
-
-    /** routine for checking the connection state and receiving data from the socket */
-    private var receiver: Job? = null
+    /** routine for connecting and streaming lines from the socket */
+    private var sessionJob: Job? = null
 
     init {
         if (autoStart) {
@@ -64,49 +132,54 @@ class BluetoothService(
             return
         }
 
-        connector = coroutineScope?.launch {
-            withContext(Dispatchers.IO) {
-                try {
-                    Log.d("bluetooth", "connect($name, $address, $channel)")
-                    socket.connect()
-                    Log.d("bluetooth", "connected($name, $address, $channel)")
-                } catch (e: IOException) {
-                    if (!closed) {
-                        connected.value = false
-                        error.value = e.toString()
-                        Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
-                    }
-                } catch (e: SecurityException) {
+        sessionJob = coroutineScope?.launch(ioDispatcher) {
+            var timedOut = false
+            val timeoutJob = launch {
+                delay(connectTimeoutMs)
+                if (!connected.value && !closed) {
+                    timedOut = true
+                    closeTransportSafely()
+                    error.value = "Connect timeout ${MAX_CONNECT_ATTEMPTS}[s]"
+                    Log.d("bluetooth", "connect timeout ${MAX_CONNECT_ATTEMPTS}[s]")
+                }
+            }
+
+            try {
+                Log.d("bluetooth", "connect($name, $address, $channel)")
+                transport.connect()
+                timeoutJob.cancel()
+                if (closed || timedOut) {
+                    return@launch
+                }
+
+                Log.d("bluetooth", "connected($name, $address, $channel)")
+                connected.value = true
+                error.value = ""
+
+                readLoop(transport.inputStream)
+
+                if (!closed) {
+                    connected.value = false
+                    error.value = "Bluetooth connection closed by remote device"
+                    Log.d("bluetooth", "remote closed($name, $address, $channel)")
+                }
+            } catch (e: IOException) {
+                timeoutJob.cancel()
+                if (!closed && !timedOut) {
+                    connected.value = false
+                    error.value = e.toString()
+                    Log.e("bluetooth", "io failed($name, $address, $channel)", e)
+                }
+            } catch (e: SecurityException) {
+                timeoutJob.cancel()
+                if (!closed) {
                     connected.value = false
                     error.value = e.toString()
                     Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
                 }
-            }
-        }
-
-        receiver = coroutineScope?.launch {
-            withContext(Dispatchers.IO) {
-                var connectAttempts = 0
-                while (true) {
-                    delay(1000)
-                    connected.value = socket.isConnected
-
-                    if (socket.isConnected) {
-                        try {
-                            receive(socket.inputStream)
-                        } catch (e: IOException) {
-                            connected.value = false
-                            error.value = e.toString()
-                        }
-                    } else {
-                        connectAttempts += 1
-
-                        if (connectAttempts == MAX_CONNECT_ATTEMPTS) {
-                            error.value = "Connect timeout ${MAX_CONNECT_ATTEMPTS}[s]"
-                            Log.d("bluetooth", "receiver connect timeout ${MAX_CONNECT_ATTEMPTS}[s]")
-                        }
-                    }
-                }
+            } finally {
+                timeoutJob.cancel()
+                closeTransportSafely()
             }
         }
     }
@@ -132,31 +205,49 @@ class BluetoothService(
             adapter.cancelDiscovery()
         }
         val devices: Set<BluetoothDevice>? = adapter.bondedDevices
-        val device: BluetoothDevice = devices?.firstOrNull { it.address == address || it.name == name }
-            ?: throw BluetoothServiceError("device(name=$name, address=$address) not found")
+        val device: BluetoothDevice = devices?.firstOrNull {
+            (address.isNotBlank() && it.address == address) ||
+                (name.isNotBlank() && it.name == name)
+        } ?: throw BluetoothServiceError("device(name=$name, address=$address) not found")
 
-        name = device.name
+        name = device.name ?: device.address
         address = device.address
 
-        val m: Method = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-        return m.invoke(device, channel) as BluetoothSocket
+        return try {
+            val m: Method = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+            m.invoke(device, channel) as? BluetoothSocket
+                ?: throw BluetoothServiceError("createRfcommSocket returned null for channel $channel")
+        } catch (e: BluetoothServiceError) {
+            throw e
+        } catch (e: Exception) {
+            throw BluetoothServiceError("failed to create RFCOMM socket on channel $channel", e)
+        }
     }
 
-    /** Store received data and process message when a newline is received */
-    private fun receive(input: InputStream) {
-        var remaining = input.available()
-
-        while (remaining >= 1) {
-            val char: Char = input.read().toChar()
-
-            if (char == '\n') {
-                received = process(received)
-                break
+    /** Read UTF-8 newline-delimited JSON-RPC frames until EOF or close */
+    private fun readLoop(input: InputStream) {
+        val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
+        while (!closed) {
+            val line = reader.readLine() ?: break
+            if (line.isNotBlank()) {
+                process(line)
             }
-
-            received += char
-            remaining = input.available()
         }
+    }
+
+    private fun isValidStatusMessage(msg: StatusMessage?): Boolean {
+        if (msg == null || msg.method != "status") {
+            return false
+        }
+        val params: Any? = msg.params
+        if (params !is StatusParams) {
+            return false
+        }
+        val door: Any? = params.door
+        val nuki: Any? = params.nuki
+        val relay: Any? = params.relay
+        val version: Any? = params.version
+        return door is DoorStatus && nuki is NukiStatus && relay is RelayStatus && version is String
     }
 
     /** Inform subscribers of a received status message */
@@ -172,33 +263,44 @@ class BluetoothService(
     }
 
     /** Process a single message; at present only status messages are supported */
-    private fun process(data: String): String {
+    private fun process(data: String) {
         Log.d("bluetooth", "processing($data)")
-        val s = data.replace("\n", "") // strip newlines
-        val msg: StatusMessage
-
-        try {
-            msg = Gson().fromJson(s, StatusMessage::class.java)
-            processStatusMessage(msg)
-        } catch (e: JsonSyntaxException) {
-            Log.e("bluetooth", "failed to process status message", e)
+        val s = data.trim()
+        if (s.isEmpty()) {
+            return
         }
 
-        return ""
+        try {
+            val msg: StatusMessage? = gson.fromJson(s, StatusMessage::class.java)
+            if (isValidStatusMessage(msg)) {
+                processStatusMessage(msg!!)
+            } else {
+                Log.w("bluetooth", "ignoring unsupported or incomplete message: $s")
+            }
+        } catch (e: JsonParseException) {
+            Log.e("bluetooth", "failed to process status message", e)
+        }
+    }
+
+    private fun closeTransportSafely() {
+        try {
+            transport.close()
+        } catch (e: IOException) {
+            Log.w("bluetooth", "close transport failed: $e")
+        }
     }
 
     override fun close() {
         closed = true
-        connector?.cancel()
-        receiver?.cancel()
-        socket.close()
+        sessionJob?.cancel()
+        closeTransportSafely()
         connected.value = false
         error.value = ""
         Log.d("bluetooth", "closed")
     }
 
     override fun publish(topic: String, value: String) {
-        if (!connected.value) {
+        if (closed || !connected.value) {
             return
         }
 
@@ -206,17 +308,33 @@ class BluetoothService(
             return
         }
 
-        try {
-            socket.let { s ->
-                val request = DoorRequestMessage(params = DoorRequestParams(state = value.toInt()))
-                val msg = Gson().toJson(request) + "\n"
-                s.outputStream.write(msg.toByteArray())
+        val stateValue = value.toIntOrNull()
+        if (stateValue == null) {
+            Log.w("bluetooth", "publish($topic, $value) skipped: invalid state value")
+            return
+        }
+
+        val request = DoorRequestMessage(params = DoorRequestParams(state = stateValue))
+        val msg = gson.toJson(request) + "\n"
+
+        coroutineScope?.launch(ioDispatcher) {
+            try {
+                synchronized(writeLock) {
+                    if (closed || !connected.value) {
+                        return@launch
+                    }
+                    val out = transport.outputStream
+                    out.write(msg.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                }
                 Log.d("bluetooth", "published($topic, $value)")
+            } catch (e: IOException) {
+                Log.e("bluetooth", "publish($topic, $value) failed", e)
+                if (!closed) {
+                    connected.value = false
+                    error.value = "publish($topic, $value) failed: $e"
+                }
             }
-        } catch (e: IOException) {
-            Log.e("bluetooth", "publish($topic, $value) failed", e)
-            connected.value = false
-            error.value = "publish($topic, $value) failed: $e"
         }
     }
 }
