@@ -9,16 +9,40 @@ plugins {
 }
 
 /**
- * Compute a strictly monotonic Android versionCode from SemVer (e.g. "1.3.0" -> 10300, "1.4.2" -> 10402).
- * Supports 2-part ("1.3") or 3-part ("1.3.1") versions and ignores pre-release suffixes ("1.4.0-rc1").
+ * Compute a strictly monotonic Android versionCode from SemVer:
+ *   major * 1_000_000 + minor * 10_000 + patch * 100 + preReleaseOffset
+ *
+ * Pre-release offsets:
+ *   alphaN -> 1..19, betaN -> 20..49, rcN -> 50..98, other pre-release -> 1..19, final -> 99.
+ * Examples:
+ *   "1.4.0-alpha1" -> 1040001
+ *   "1.4.0-beta1"  -> 1040021
+ *   "1.4.0-rc1"    -> 1040051
+ *   "1.4.0-rc2"    -> 1040052
+ *   "1.4.0"        -> 1040099
+ * All values strictly exceed legacy v1.3.0 (10300) for seamless sideload upgrades.
  */
 fun computeVersionCode(versionName: String): Int {
     val core = versionName.substringBefore("-")
+    val suffix = versionName.substringAfter("-", missingDelimiterValue = "").lowercase()
     val parts = core.split(".").mapNotNull { it.toIntOrNull() }
     val major = parts.getOrElse(0) { 1 }
-    val minor = parts.getOrElse(1) { 0 }
-    val patch = parts.getOrElse(2) { 0 }
-    return major * 10000 + minor * 100 + patch
+    val minor = parts.getOrElse(1) { 0 }.coerceIn(0, 99)
+    val patch = parts.getOrElse(2) { 0 }.coerceIn(0, 99)
+
+    val preReleaseOffset = if (suffix.isEmpty()) {
+        99
+    } else {
+        val num = Regex("(\\d+)").find(suffix)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        when {
+            suffix.startsWith("rc") -> (50 + num).coerceIn(50, 98)
+            suffix.startsWith("beta") || suffix.startsWith("b") -> (20 + num).coerceIn(20, 49)
+            suffix.startsWith("alpha") || suffix.startsWith("a") -> num.coerceIn(1, 19)
+            else -> num.coerceIn(1, 19)
+        }
+    }
+
+    return major * 1_000_000 + minor * 10_000 + patch * 100 + preReleaseOffset
 }
 
 val appVersionName: String = (project.findProperty("nukiVersionName") as String?) ?: "1.3.0"
@@ -107,7 +131,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -183,6 +208,40 @@ ktlint {
     android.set(true)
     outputToConsole.set(true)
     ignoreFailures.set(false)
+}
+
+val verifyVersionCode by tasks.registering {
+    group = "verification"
+    description = "Verify SemVer versionCode monotonicity across pre-release and final versions"
+    doLast {
+        val sequence = listOf(
+            "1.4.0-alpha1",
+            "1.4.0-alpha2",
+            "1.4.0-beta1",
+            "1.4.0-rc1",
+            "1.4.0-rc2",
+            "1.4.0",
+            "1.4.1-rc1",
+            "1.4.1",
+            "2.0.0-rc1",
+            "2.0.0"
+        )
+        val legacyV130Code = 10300
+        var prevCode = legacyV130Code
+        var prevLabel = "1.3.0 (legacy)"
+        for (version in sequence) {
+            val code = computeVersionCode(version)
+            check(code > prevCode) {
+                "Expected versionCode($version)=$code > versionCode($prevLabel)=$prevCode"
+            }
+            prevCode = code
+            prevLabel = version
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn(verifyVersionCode)
 }
 
 dependencies {

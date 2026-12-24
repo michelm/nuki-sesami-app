@@ -1,21 +1,14 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Preserve source file and line numbers for crash stack traces
+-keepattributes SourceFile,LineNumberTable
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep generic signatures, annotations, and inner-class metadata required by Gson
+-keepattributes Signature,*Annotation*,EnclosingMethod,InnerClasses
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep Gson JSON-RPC 2.0 data models and their serialized fields
+-keep class com.example.nuki_sesami_app.jsonrpc.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Eclipse Paho MQTTv5 ServiceLoader NetworkModuleFactory implementations & NLS bundles
+-keep class org.eclipse.paho.mqttv5.client.spi.NetworkModuleFactory { *; }
+-keep class * implements org.eclipse.paho.mqttv5.client.spi.NetworkModuleFactory { *; }
+-keep class org.eclipse.paho.mqttv5.client.internal.nls.** { *; }
+-dontwarn org.eclipse.paho.mqttv5.**

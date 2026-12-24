@@ -1,5 +1,6 @@
 package com.example.nuki_sesami_app
 
+import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -10,11 +11,32 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityInstrumentedTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val grantBluetoothPermissionsRule: TestRule = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val instrumentation = InstrumentationRegistry.getInstrumentation()
+                val packageName = instrumentation.targetContext.packageName
+                instrumentation.uiAutomation.grantRuntimePermission(
+                    packageName,
+                    Manifest.permission.BLUETOOTH_SCAN
+                )
+                instrumentation.uiAutomation.grantRuntimePermission(
+                    packageName,
+                    Manifest.permission.BLUETOOTH_CONNECT
+                )
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
