@@ -43,5 +43,7 @@ class DummyConnectionTest {
         assertEquals(DoorMode.OpenClose.value.toString(), received["sesami/$devId/mode"])
 
         conn.close()
+        assertFalse(conn.connected.value)
+        assertEquals("", conn.error.value)
     }
 }

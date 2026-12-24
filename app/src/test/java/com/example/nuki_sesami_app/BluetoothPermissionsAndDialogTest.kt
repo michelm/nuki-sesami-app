@@ -23,7 +23,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowBluetoothDevice
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31, 34])
@@ -87,7 +86,7 @@ class BluetoothPermissionsAndDialogTest {
         val app = RuntimeEnvironment.getApplication()
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        val device = ShadowBluetoothDevice.newInstance("B8:27:EB:B9:2A:F0")
+        val device = adapter.getRemoteDevice("B8:27:EB:B9:2A:F0")
         Shadows.shadowOf(device).setName("raspi-door")
         Shadows.shadowOf(adapter).setBondedDevices(setOf(device))
 

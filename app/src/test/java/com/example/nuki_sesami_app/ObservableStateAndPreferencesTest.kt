@@ -173,10 +173,10 @@ class ObservableStateAndPreferencesTest {
 
         assertEquals(4, parseBluetoothChannelArg(4))
         assertEquals(1, parseBluetoothChannelArg(1))
-        assertEquals(9, parseBluetoothChannelArg(9))
+        assertEquals(30, parseBluetoothChannelArg(30))
         assertNull(parseBluetoothChannelArg(null))
         assertNull(parseBluetoothChannelArg(0))
-        assertNull(parseBluetoothChannelArg(10))
+        assertNull(parseBluetoothChannelArg(31))
     }
 
     @Test

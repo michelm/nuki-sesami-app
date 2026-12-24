@@ -12,9 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -117,7 +115,7 @@ fun SettingsViewSelectSimulation(preferences: UserPreferences) {
             }
         )
         Text(
-            "demo",
+            stringResource(R.string.connection_type_demo),
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
         )
@@ -148,7 +146,7 @@ fun SettingsViewSelectConnectionType(preferences: UserPreferences, onPreferBluet
             }
         )
         Text(
-            "mqtt",
+            stringResource(R.string.connection_type_mqtt),
             color = MaterialTheme.colorScheme.primary,
             fontWeight = if (preferBluetooth) FontWeight.Normal else FontWeight.Bold
         )
@@ -157,7 +155,7 @@ fun SettingsViewSelectConnectionType(preferences: UserPreferences, onPreferBluet
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            "bluetooth",
+            stringResource(R.string.connection_type_bluetooth),
             color = MaterialTheme.colorScheme.primary,
             fontWeight = if (preferBluetooth) FontWeight.Bold else FontWeight.Normal
         )
@@ -294,18 +292,20 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
-            val image = if (passwordVisible) {
-                Icons.Filled.AccountCircle
+            val iconRes = if (passwordVisible) {
+                R.drawable.ic_visibility_off
             } else {
-                Icons.Filled.Person
+                R.drawable.ic_visibility
             }
 
             // Localized description for accessibility services
-            val description = if (passwordVisible) "Hide password" else "Show password"
+            val description = stringResource(
+                if (passwordVisible) R.string.settings_password_hide else R.string.settings_password_show
+            )
 
             // Toggle button to hide or display password
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                Icon(imageVector = image, description)
+                Icon(painter = painterResource(iconRes), contentDescription = description)
             }
         }
     )
