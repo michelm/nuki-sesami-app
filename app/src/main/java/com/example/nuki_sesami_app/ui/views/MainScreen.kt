@@ -1,5 +1,6 @@
 package com.example.nuki_sesami_app.ui.views
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -114,6 +115,13 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
         viewSelected = next
         settingsChanged = false
         return titleID
+    }
+
+    BackHandler(enabled = viewSelected != ViewSelected.LogicalView) {
+        appBarTitleRID = changeView(
+            ViewSelected.LogicalView,
+            R.string.app_bar_title_home
+        )
     }
 
     val openHoldPreferenceKey = stringResource(R.string.preferences_key_switch_openhold)
