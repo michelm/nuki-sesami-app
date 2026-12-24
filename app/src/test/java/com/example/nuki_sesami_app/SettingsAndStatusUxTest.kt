@@ -1,6 +1,10 @@
 package com.example.nuki_sesami_app
 
 import android.Manifest
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
@@ -10,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.ui.misc.requiredAppPermissions
@@ -155,5 +162,74 @@ class SettingsAndStatusUxTest {
         composeRule.onNodeWithText("Bluetooth Device").performClick()
         composeRule.onNodeWithText("Select Device").assertIsDisplayed()
         composeRule.onNodeWithText("cancel").performClick()
+    }
+
+    @Test
+    fun backButtonReturnsToHomeAndAppliesSettingsChanges() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(*requiredAppPermissions())
+        val prefs = UserPreferences(app).apply {
+            save(R.string.preferences_key_prefer_bluetooth, false)
+            save(R.string.preferences_key_mqtt_hostname, "192.168.1.50")
+        }
+
+        var connectionCreations = 0
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = "3807B7EC",
+            uiDispatcher = { it() },
+            connectionFactory = {
+                connectionCreations += 1
+                FakeConnection().apply {
+                    onStart = { setConnected(true) }
+                }
+            }
+        )
+        client.configure(prefs)
+
+        var fallbackBackCount = 0
+        val backDispatcher = OnBackPressedDispatcher { fallbackBackCount += 1 }
+        val owner = object : OnBackPressedDispatcherOwner, LifecycleOwner {
+            private val registry = LifecycleRegistry(this).apply {
+                currentState = Lifecycle.State.RESUMED
+            }
+            override val lifecycle: Lifecycle = registry
+            override val onBackPressedDispatcher: OnBackPressedDispatcher = backDispatcher
+        }
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides owner) {
+                NukiSesamiAppTheme {
+                    MainScreen(preferences = prefs, sesami = client, modifier = Modifier)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(1, connectionCreations)
+
+        // Back from Status returns to Home without invoking fallback exit
+        composeRule.onNodeWithContentDescription("Status").performClick()
+        composeRule.onNodeWithText("Status").assertIsDisplayed()
+        composeRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("hold").assertIsDisplayed()
+        assertEquals(0, fallbackBackCount)
+
+        // Back from Settings after changing host returns to Home and triggers reconnect
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("MQTT Hostname").performTextReplacement("10.0.0.9")
+        composeRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("hold").assertIsDisplayed()
+        assertEquals(2, connectionCreations)
+        assertEquals(0, fallbackBackCount)
+
+        // Back while already on Home delegates to system fallback
+        composeRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(1, fallbackBackCount)
     }
 }
