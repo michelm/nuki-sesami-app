@@ -192,7 +192,7 @@ class BluetoothServiceIoTest {
                 "{not-valid-json",
                 "null",
                 "{}",
-                """{"jsonrpc":"2.0","method":"alive"}""",
+                """{"jsonrpc":"2.0","method":"unknown"}""",
                 """{"jsonrpc":"2.0","method":"status","params":{}}""",
                 """{"jsonrpc":"2.0","method":"status","params":{"door":{"state":0,"mode":0}}}"""
             ).joinToString("\n", postfix = "\n") + statusFrame("3.2.0", 0)
@@ -316,6 +316,95 @@ class BluetoothServiceIoTest {
             assertEquals("", service.error.value)
         } finally {
             releaseConnect.countDown()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun disconnectsWhenNoStatusReceivedWithinTimeout() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val transport = FakeBluetoothTransport()
+        val connectedLatch = CountDownLatch(1)
+        val disconnectedLatch = CountDownLatch(1)
+
+        val service = BluetoothService(
+            context = RuntimeEnvironment.getApplication(),
+            adapter = null,
+            coroutineScope = scope,
+            nukiDeviceID = "3807B7EC",
+            autoStart = false,
+            ioDispatcher = Dispatchers.IO,
+            statusTimeoutMs = 150L,
+            transportFactory = { transport }
+        )
+
+        try {
+            service.connected.subscribe { isConnected ->
+                if (isConnected) {
+                    connectedLatch.countDown()
+                } else if (connectedLatch.count == 0L) {
+                    disconnectedLatch.countDown()
+                }
+            }
+
+            service.start()
+            assertTrue("Timed out waiting for connect", connectedLatch.await(5, TimeUnit.SECONDS))
+            assertTrue("Timed out waiting for status timeout disconnect", disconnectedLatch.await(5, TimeUnit.SECONDS))
+            assertTrue("Timed out waiting for transport close", transport.closeLatch.await(5, TimeUnit.SECONDS))
+            assertFalse(service.connected.value)
+            assertTrue(service.error.value.contains("status timeout", ignoreCase = true))
+        } finally {
+            service.close()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun staysConnectedWhilePeriodicStatusFramesArriveThenDisconnectsWhenStale() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val transport = FakeBluetoothTransport()
+        val connectedLatch = CountDownLatch(1)
+        val disconnectedLatch = CountDownLatch(1)
+
+        val service = BluetoothService(
+            context = RuntimeEnvironment.getApplication(),
+            adapter = null,
+            coroutineScope = scope,
+            nukiDeviceID = "3807B7EC",
+            autoStart = false,
+            ioDispatcher = Dispatchers.IO,
+            statusTimeoutMs = 250L,
+            transportFactory = { transport }
+        )
+
+        try {
+            service.connected.subscribe { isConnected ->
+                if (isConnected) {
+                    connectedLatch.countDown()
+                } else if (connectedLatch.count == 0L) {
+                    disconnectedLatch.countDown()
+                }
+            }
+
+            service.start()
+            assertTrue("Timed out waiting for connect", connectedLatch.await(5, TimeUnit.SECONDS))
+
+            // Keep sending valid status frames faster than statusTimeoutMs for >350ms total
+            repeat(5) {
+                Thread.sleep(80L)
+                transport.remoteWriter.write(statusFrame("3.2.0", 0).toByteArray(Charsets.UTF_8))
+                transport.remoteWriter.flush()
+            }
+
+            assertTrue("Connection dropped despite periodic status frames", service.connected.value)
+            assertEquals("", service.error.value)
+
+            // Stop sending status frames and verify stale timeout triggers disconnect
+            assertTrue("Timed out waiting for stale disconnect", disconnectedLatch.await(5, TimeUnit.SECONDS))
+            assertFalse(service.connected.value)
+            assertTrue(service.error.value.contains("status timeout", ignoreCase = true))
+        } finally {
+            service.close()
             scope.cancel()
         }
     }
