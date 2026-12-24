@@ -11,6 +11,7 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_HOSTNAME
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PASSWORD
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_USERNAME
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_USE_TLS
 import com.example.nuki_sesami_app.base.ObservableState
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.connections.BluetoothService
@@ -36,6 +37,7 @@ open class NukiSesamiClient(
     private var mqttPort: Int = NUKI_SESAMI_DEFAULT_MQTT_PORT,
     private var mqttUsername: String = NUKI_SESAMI_DEFAULT_MQTT_USERNAME,
     private var mqttPassword: String = NUKI_SESAMI_DEFAULT_MQTT_PASSWORD,
+    private var mqttUseTls: Boolean = NUKI_SESAMI_DEFAULT_MQTT_USE_TLS,
     private var bluetoothAddress: String = NUKI_SESAMI_DEFAULT_BLUETOOTH_ADDRESS,
     private var bluetoothChannel: Int = NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL,
     private val uiDispatcher: (() -> Unit) -> Unit = { block ->
@@ -90,7 +92,8 @@ open class NukiSesamiClient(
             mqttUsername,
             mqttPassword,
             nukiDeviceID,
-            autoStart = false
+            autoStart = false,
+            useTls = mqttUseTls
         )
     }
 
@@ -227,6 +230,9 @@ open class NukiSesamiClient(
         )
         mqttPassword = preferences.load(
             R.string.preferences_key_mqtt_password, NUKI_SESAMI_DEFAULT_MQTT_PASSWORD
+        )
+        mqttUseTls = preferences.load(
+            R.string.preferences_key_mqtt_use_tls, NUKI_SESAMI_DEFAULT_MQTT_USE_TLS
         )
         bluetoothAddress = preferences.load(
             R.string.preferences_key_bluetooth_address, NUKI_SESAMI_DEFAULT_BLUETOOTH_ADDRESS

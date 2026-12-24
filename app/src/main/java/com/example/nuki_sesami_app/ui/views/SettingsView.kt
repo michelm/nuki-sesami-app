@@ -47,7 +47,9 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_DEVICE_ID
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_HOSTNAME
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PASSWORD
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_PORT
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_TLS_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_USERNAME
+import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_MQTT_USE_TLS
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_BLUETOOTH_CHANNEL
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_MQTT_PORT
@@ -227,6 +229,14 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
             )
         )
     }
+    var useTls by remember {
+        mutableStateOf(
+            preferences.load(
+                R.string.preferences_key_mqtt_use_tls,
+                NUKI_SESAMI_DEFAULT_MQTT_USE_TLS
+            )
+        )
+    }
     var validHost by remember { mutableStateOf(isValidMqttHostnameArg(host)) }
     var validPort by remember { mutableStateOf(parseMqttPortArg(port.toIntOrNull()) != null) }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -299,6 +309,33 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
             }
         }
     )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Switch(
+            modifier = Modifier.padding(end = 5.dp),
+            checked = useTls,
+            onCheckedChange = { enabled ->
+                useTls = enabled
+                preferences.save(R.string.preferences_key_mqtt_use_tls, enabled)
+                if (enabled && port == NUKI_SESAMI_DEFAULT_MQTT_PORT.toString()) {
+                    port = NUKI_SESAMI_DEFAULT_MQTT_TLS_PORT.toString()
+                    validPort = true
+                    preferences.save(R.string.preferences_key_mqtt_port, NUKI_SESAMI_DEFAULT_MQTT_TLS_PORT)
+                } else if (!enabled && port == NUKI_SESAMI_DEFAULT_MQTT_TLS_PORT.toString()) {
+                    port = NUKI_SESAMI_DEFAULT_MQTT_PORT.toString()
+                    validPort = true
+                    preferences.save(R.string.preferences_key_mqtt_port, NUKI_SESAMI_DEFAULT_MQTT_PORT)
+                }
+            }
+        )
+        Text(
+            stringResource(R.string.settings_label_mqtt_use_tls),
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
+    }
 }
 
 @Composable
