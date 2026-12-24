@@ -25,6 +25,8 @@ import com.example.nuki_sesami_app.ui.views.DetailedStatusView
 import com.example.nuki_sesami_app.ui.views.MainScreen
 import com.example.nuki_sesami_app.ui.views.SettingsView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -153,8 +155,24 @@ class SettingsAndStatusUxTest {
             prefs.load(R.string.preferences_key_mqtt_hostname, "")
         )
 
+        // Toggle MQTT TLS switch on/off: switches default port 1883 <-> 8883 without overriding custom ports
+        composeRule.onNodeWithText("Use TLS (ssl://)").assertIsDisplayed()
+        composeRule.onAllNodes(isToggleable())[1].performClick()
+        assertTrue(prefs.load(R.string.preferences_key_mqtt_use_tls, false))
+        assertEquals(8883, prefs.load(R.string.preferences_key_mqtt_port, 1883))
+
+        composeRule.onAllNodes(isToggleable())[1].performClick()
+        assertFalse(prefs.load(R.string.preferences_key_mqtt_use_tls, true))
+        assertEquals(1883, prefs.load(R.string.preferences_key_mqtt_port, 8883))
+
+        // Custom port must be preserved when enabling TLS
+        composeRule.onNodeWithText("MQTT Port").performTextReplacement("11883")
+        composeRule.onAllNodes(isToggleable())[1].performClick()
+        assertTrue(prefs.load(R.string.preferences_key_mqtt_use_tls, false))
+        assertEquals(11883, prefs.load(R.string.preferences_key_mqtt_port, 1883))
+
         // Switch to Bluetooth mode and tap Bluetooth Device field twice to verify dialog re-opens
-        composeRule.onNode(isToggleable()).performClick()
+        composeRule.onAllNodes(isToggleable())[0].performClick()
         composeRule.onNodeWithText("Bluetooth Device").performClick()
         composeRule.onNodeWithText("Select Device").assertIsDisplayed()
         composeRule.onNodeWithText("cancel").performClick()

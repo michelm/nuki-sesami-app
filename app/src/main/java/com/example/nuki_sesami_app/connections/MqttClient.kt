@@ -7,6 +7,7 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.SSLSocketFactory
 import org.eclipse.paho.mqttv5.client.IMqttToken
 import org.eclipse.paho.mqttv5.client.MqttActionListener
 import org.eclipse.paho.mqttv5.client.MqttAsyncClient
@@ -24,7 +25,8 @@ class MqttClient(
     private val username: String,
     private val passwd: String,
     private val nukiDeviceID: String,
-    autoStart: Boolean = true
+    autoStart: Boolean = true,
+    private val useTls: Boolean = false
 ) : NukiSesamiConnection() {
     internal val clientID: String = "nuki-sesami-app-${UUID.randomUUID().toString().replace("-", "").take(8)}"
 
@@ -85,6 +87,9 @@ class MqttClient(
             isAutomaticReconnect = true
             userName = username
             password = passwd.toByteArray()
+            if (useTls) {
+                socketFactory = SSLSocketFactory.getDefault()
+            }
         }
     }
 
@@ -98,13 +103,14 @@ class MqttClient(
         )
     }
 
-    private fun buildServerURI(host: String, brokerPort: Int): String? {
+    internal fun buildServerURI(host: String = hostname, brokerPort: Int = port): String? {
         val trimmedHost = host.trim()
         if (trimmedHost.isEmpty() || brokerPort !in NUKI_SESAMI_MIN_MQTT_PORT..NUKI_SESAMI_MAX_MQTT_PORT) {
             return null
         }
 
-        val candidate = "tcp://$trimmedHost:$brokerPort"
+        val scheme = if (useTls) "ssl" else "tcp"
+        val candidate = "$scheme://$trimmedHost:$brokerPort"
         return try {
             val uri = URI(candidate)
             if (uri.host.isNullOrBlank() || uri.port != brokerPort) null else candidate
@@ -171,7 +177,12 @@ class MqttClient(
         })
 
         val options = buildConnectionOptions()
-        Log.i("mqtt", "connect(${activeClient.clientId}, ${activeClient.serverURI}), $options")
+        Log.i(
+            "mqtt",
+            "connect(clientId=${activeClient.clientId}, serverURI=${activeClient.serverURI}, " +
+                "tls=$useTls, keepAlive=${options.keepAliveInterval}, " +
+                "autoReconnect=${options.isAutomaticReconnect})"
+        )
 
         try {
             activeClient.connect(
@@ -179,7 +190,7 @@ class MqttClient(
                 null,
                 object : MqttActionListener {
                     override fun onSuccess(asyncActionToken: IMqttToken) {
-                        Log.i("mqtt", "connected($username@$hostname:$port)")
+                        Log.i("mqtt", "connected(${activeClient.serverURI})")
                     }
 
                     override fun onFailure(asyncActionToken: IMqttToken, exception: Throwable) {
@@ -199,7 +210,7 @@ class MqttClient(
     }
 
     override fun close() {
-        Log.d("mqtt", "close($username@$hostname:$port)")
+        Log.d("mqtt", "close(host=$hostname, port=$port, tls=$useTls)")
         closed = true
         connected.value = false
         val activeClient = client

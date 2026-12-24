@@ -5,6 +5,8 @@ import java.net.ServerSocket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -161,5 +163,26 @@ class MqttClientTest {
 
         first.close()
         second.close()
+    }
+
+    @Test
+    fun tlsOptionSelectsSslSchemeAndSocketFactoryWhileDefaultRemainsTcp() {
+        val plainClient = MqttClient("127.0.0.1", 1883, "android", "", "3807B7EC", autoStart = false)
+        assertEquals("tcp://127.0.0.1:1883", plainClient.buildServerURI())
+        assertNull(plainClient.buildConnectionOptions().socketFactory)
+        plainClient.close()
+
+        val tlsClient = MqttClient(
+            hostname = "broker.example.com",
+            port = 8883,
+            username = "android",
+            passwd = "",
+            nukiDeviceID = "3807B7EC",
+            autoStart = false,
+            useTls = true
+        )
+        assertEquals("ssl://broker.example.com:8883", tlsClient.buildServerURI())
+        assertNotNull(tlsClient.buildConnectionOptions().socketFactory)
+        tlsClient.close()
     }
 }

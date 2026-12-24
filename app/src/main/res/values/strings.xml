@@ -52,6 +52,7 @@
     <string name="settings_label_mqtt_port">MQTT Port</string>
     <string name="settings_label_mqtt_username">MQTT Username</string>
     <string name="settings_label_mqtt_password">MQTT Password</string>
+    <string name="settings_label_mqtt_use_tls">Use TLS (ssl://)</string>
     <string name="settings_label_bluetooth_device">Bluetooth Device</string>
     <string name="settings_label_bluetooth_channel">Bluetooth Channel</string>
     <string name="settings_button_select_bluetooth_device">Change Bluetooth Device</string>
@@ -63,11 +64,13 @@
     <string name="connection_state_connected">connected</string>
     <string name="connection_state_not_connected">not connected</string>
     <string name="preferences_file_key">org.example.nuki-sesami.shared-preferences</string>
+    <string name="preferences_credentials_file_key">org.example.nuki-sesami.credentials</string>
     <string name="preferences_key_nuki_device_id">nuki_device_id</string>
     <string name="preferences_key_mqtt_hostname">mqtt_hostname</string>
     <string name="preferences_key_mqtt_port">mqtt_int_port</string>
     <string name="preferences_key_mqtt_username">mqtt_username</string>
     <string name="preferences_key_mqtt_password">mqtt_password</string>
+    <string name="preferences_key_mqtt_use_tls">mqtt_use_tls</string>
     <string name="preferences_key_bluetooth_device">bluetooth_device</string>
     <string name="preferences_key_bluetooth_address">bluetooth_address</string>
     <string name="preferences_key_bluetooth_channel">bluetooth_int_channel</string>
