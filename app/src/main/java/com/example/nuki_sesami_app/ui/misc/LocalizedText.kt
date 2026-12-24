@@ -72,8 +72,8 @@ fun lockStateText(lockState: LockState): String {
 @Composable
 fun connectionTypeText(connection: ConnectionType): String {
     return when (connection) {
-        ConnectionType.MQTT -> "mqtt"
-        ConnectionType.Bluetooth -> "bluetooth"
-        ConnectionType.Simulated -> "demo"
+        ConnectionType.MQTT -> stringResource(R.string.connection_type_mqtt)
+        ConnectionType.Bluetooth -> stringResource(R.string.connection_type_bluetooth)
+        ConnectionType.Simulated -> stringResource(R.string.connection_type_demo)
     }
 }

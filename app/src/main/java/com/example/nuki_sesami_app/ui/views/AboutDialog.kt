@@ -115,7 +115,7 @@ fun AboutDialog(onDismissRequest: () -> Unit) {
                         onClick = { onDismissRequest() },
                         modifier = Modifier.padding(8.dp)
                     ) {
-                        Text("Close")
+                        Text(stringResource(R.string.button_close))
                     }
                 }
             }

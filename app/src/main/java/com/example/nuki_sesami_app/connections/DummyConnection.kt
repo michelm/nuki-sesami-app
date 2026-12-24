@@ -40,7 +40,7 @@ class DummyConnection(
         notify("nuki/$nukiDeviceID/state", LockState.Undefined.value)
         notify("nuki/$nukiDeviceID/doorsensorState", DoorSensorState.Unknown.value)
         connected.value = false
-        error.value = "Oooeps I did it again!"
+        error.value = "Connecting (demo mode)..."
 
         worker = coroutineScope?.launch {
             delay(3000)
@@ -58,6 +58,9 @@ class DummyConnection(
     override fun close() {
         closed = true
         worker?.cancel()
+        worker = null
+        connected.value = false
+        error.value = ""
     }
 
     override fun publish(topic: String, value: String) {
@@ -71,9 +74,11 @@ class DummyConnection(
             DoorState.Closed -> {
                 when (request) {
                     DoorRequestState.Open -> {
+                        worker?.cancel()
                         worker = createOpenDoorWorker()
                     }
                     DoorRequestState.OpenHold -> {
+                        worker?.cancel()
                         worker = createOpenHoldDoorWorker()
                     }
                     else -> { /* ignore the request */ }
@@ -82,6 +87,7 @@ class DummyConnection(
             DoorState.OpenHold -> {
                 when (request) {
                     DoorRequestState.Close -> {
+                        worker?.cancel()
                         worker = createCloseDoorWorker()
                     }
                     else -> { /* ignore the request */ }
