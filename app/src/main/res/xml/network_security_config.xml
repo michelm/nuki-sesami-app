@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        Trust Android system CAs and user-installed CAs so MQTT over TLS (ssl://)
+        can validate private/LAN Mosquitto CAs installed in Android's user
+        credential store while keeping full TLS hostname verification.
+        Plain TCP MQTT (tcp://) remains the default and is unaffected.
+    -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
