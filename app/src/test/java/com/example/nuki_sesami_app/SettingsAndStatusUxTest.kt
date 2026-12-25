@@ -9,7 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.ui.misc.requiredAppPermissions
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
@@ -249,5 +252,111 @@ class SettingsAndStatusUxTest {
         composeRule.runOnUiThread { backDispatcher.onBackPressed() }
         composeRule.waitForIdle()
         assertEquals(1, fallbackBackCount)
+    }
+
+    @Test
+    fun refreshWhileOnSettingsAppliesPendingSettingsChanges() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(*requiredAppPermissions())
+        val prefs = UserPreferences(app).apply {
+            save(R.string.preferences_key_prefer_bluetooth, false)
+            save(R.string.preferences_key_mqtt_hostname, "192.168.1.50")
+        }
+
+        val createdTypes = mutableListOf<ConnectionType>()
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = "3807B7EC",
+            uiDispatcher = { it() },
+            connectionFactory = { type ->
+                createdTypes.add(type)
+                FakeConnection().apply {
+                    onStart = { setConnected(false) }
+                }
+            }
+        )
+        client.configure(prefs)
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                MainScreen(preferences = prefs, sesami = client, modifier = Modifier)
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(listOf(ConnectionType.MQTT), createdTypes)
+
+        // Switch connection type to Bluetooth on Settings and press Refresh without leaving Settings
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onAllNodes(isToggleable())[0].performClick()
+        composeRule.onNodeWithContentDescription("Refresh").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(ConnectionType.MQTT, ConnectionType.Bluetooth), createdTypes)
+
+        // Leaving Settings afterward must not trigger a redundant reconnect
+        composeRule.onNodeWithContentDescription("Home").performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, createdTypes.size)
+    }
+
+    @Test
+    fun mainScreenPreservesViewDialogAndPendingSettingsAcrossStateRestoration() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(*requiredAppPermissions())
+        val prefs = UserPreferences(app).apply {
+            save(R.string.preferences_key_prefer_bluetooth, false)
+            save(R.string.preferences_key_mqtt_hostname, "192.168.1.50")
+        }
+
+        var connectionCreations = 0
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = "3807B7EC",
+            uiDispatcher = { it() },
+            connectionFactory = {
+                connectionCreations += 1
+                FakeConnection().apply {
+                    onStart = { setConnected(true) }
+                }
+            }
+        )
+        client.configure(prefs)
+
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            NukiSesamiAppTheme {
+                MainScreen(preferences = prefs, sesami = client, modifier = Modifier)
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(1, connectionCreations)
+
+        // Navigate to Status, open About dialog, and simulate rotation / state restoration
+        composeRule.onNodeWithContentDescription("Status").performClick()
+        composeRule.onNodeWithContentDescription("Menu").performClick()
+        composeRule.onNodeWithText("About").performClick()
+        composeRule.onNodeWithText("Close").assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Close").assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.onAllNodesWithText("Status")[0].assertIsDisplayed()
+
+        // Navigate to Settings, edit hostname, simulate restoration, then leave Settings -> reconnects
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("MQTT Hostname").performTextReplacement("10.0.0.77")
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("MQTT Hostname").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Home").performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, connectionCreations)
     }
 }

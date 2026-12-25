@@ -42,7 +42,7 @@ class BluetoothPermissionsAndDialogTest {
     }
 
     @Test
-    fun bluetoothDeviceDialogDismissesWithoutCrashingWhenPermissionDenied() {
+    fun bluetoothDeviceDialogShowsPermissionPromptWhenPermissionDenied() {
         val app = RuntimeEnvironment.getApplication()
         Shadows.shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
@@ -57,8 +57,14 @@ class BluetoothPermissionsAndDialogTest {
         }
 
         composeRule.waitForIdle()
+        assertEquals(0, dismissCount)
+        composeRule.onNodeWithText("Select Device").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Nearby devices (Bluetooth) permission is required to list paired devices."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Grant").assertIsDisplayed()
+        composeRule.onNodeWithText("cancel").performClick()
         assertEquals(1, dismissCount)
-        composeRule.onNodeWithText("Select Device").assertDoesNotExist()
     }
 
     @Test
