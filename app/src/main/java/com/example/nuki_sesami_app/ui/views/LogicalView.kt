@@ -87,7 +87,7 @@ fun LogicalView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefere
         mutableStateOf(
             preferences.load(
                 R.string.preferences_key_switch_openhold,
-                true
+                false
             )
         )
     }
