@@ -48,20 +48,18 @@ class MainActivityInstrumentedTest {
     @Test
     fun navigatesBetweenStatusSettingsAndHomeViews() {
         composeRule.onNodeWithContentDescription("Status").performClick()
-        composeRule.onNodeWithText("Status").assertIsDisplayed()
+        composeRule.onNodeWithText("DOOR & LOCK").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.onNodeWithText("Settings").assertIsDisplayed()
         composeRule.onNodeWithText("Nuki device identifier").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Home").performClick()
-        composeRule.onNodeWithText("hold").assertIsDisplayed()
+        composeRule.onNodeWithText("Hold door open").assertIsDisplayed()
     }
 
     @Test
-    fun opensAndClosesAboutDialogFromNavigationMenu() {
-        composeRule.onNodeWithContentDescription("Menu").performClick()
-        composeRule.onNodeWithText("About").performClick()
+    fun opensAndClosesAboutDialogFromTopAppBar() {
+        composeRule.onNodeWithContentDescription("About").performClick()
         composeRule.onNodeWithText("Nuki Sesami").assertIsDisplayed()
         composeRule.onNodeWithText("Close").performClick()
     }

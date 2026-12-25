@@ -1,5 +1,7 @@
 package com.example.nuki_sesami_app.ui.views
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -7,17 +9,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +47,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.nuki_sesami_app.NukiSesamiClient
 import com.example.nuki_sesami_app.R
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL
@@ -54,6 +65,8 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_MQTT_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_BLUETOOTH_CHANNEL
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_MQTT_PORT
 import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.ui.theme.LocalSesamiColors
+import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -93,6 +106,31 @@ fun parseBluetoothChannelArg(arg: Int?): Int? {
 }
 
 @Composable
+private fun SettingsSectionCard(title: String, content: @Composable () -> Unit) {
+    val sesamiColors = LocalSesamiColors.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, sesamiColors.cardBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            content()
+        }
+    }
+}
+
+@Composable
 fun SettingsViewSelectSimulation(preferences: UserPreferences) {
     var simulation by remember {
         mutableStateOf(
@@ -104,24 +142,27 @@ fun SettingsViewSelectSimulation(preferences: UserPreferences) {
     }
 
     Row(
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        Text(
+            stringResource(R.string.connection_type_demo),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Switch(
-            modifier = Modifier.padding(end = 5.dp),
             checked = simulation,
             onCheckedChange = {
                 simulation = it
                 preferences.save(R.string.preferences_key_simulation_mode, it)
             }
         )
-        Text(
-            stringResource(R.string.connection_type_demo),
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsViewSelectConnectionType(preferences: UserPreferences, onPreferBluetooth: (Boolean) -> Unit) {
     var preferBluetooth by remember {
@@ -133,32 +174,56 @@ fun SettingsViewSelectConnectionType(preferences: UserPreferences, onPreferBluet
         )
     }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Switch(
-            modifier = Modifier.padding(end = 5.dp),
-            checked = preferBluetooth,
-            onCheckedChange = {
-                preferBluetooth = it
-                preferences.save(R.string.preferences_key_prefer_bluetooth, it)
-                onPreferBluetooth(it)
+        SegmentedButton(
+            selected = !preferBluetooth,
+            onClick = {
+                if (preferBluetooth) {
+                    preferBluetooth = false
+                    preferences.save(R.string.preferences_key_prefer_bluetooth, false)
+                    onPreferBluetooth(false)
+                }
+            },
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_wifi),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
             }
-        )
-        Text(
-            stringResource(R.string.connection_type_mqtt),
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = if (preferBluetooth) FontWeight.Normal else FontWeight.Bold
-        )
-        Text(
-            " | ",
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            stringResource(R.string.connection_type_bluetooth),
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = if (preferBluetooth) FontWeight.Bold else FontWeight.Normal
-        )
+        ) {
+            Text(
+                text = stringResource(R.string.connection_type_mqtt),
+                fontWeight = if (!preferBluetooth) FontWeight.SemiBold else FontWeight.Normal
+            )
+        }
+
+        SegmentedButton(
+            selected = preferBluetooth,
+            onClick = {
+                if (!preferBluetooth) {
+                    preferBluetooth = true
+                    preferences.save(R.string.preferences_key_prefer_bluetooth, true)
+                    onPreferBluetooth(true)
+                }
+            },
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_bluetooth),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        ) {
+            Text(
+                text = stringResource(R.string.connection_type_bluetooth),
+                fontWeight = if (preferBluetooth) FontWeight.SemiBold else FontWeight.Normal
+            )
+        }
     }
 }
 
@@ -174,7 +239,8 @@ fun SettingsViewNukiDeviceID(preferences: UserPreferences) {
     }
     var validNukiDeviceID by remember { mutableStateOf(isValidNukiDeviceIDArg(nukiDeviceID)) }
 
-    TextField(
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         value = nukiDeviceID,
         onValueChange = {
             nukiDeviceID = it
@@ -187,6 +253,7 @@ fun SettingsViewNukiDeviceID(preferences: UserPreferences) {
             }
         },
         label = { Text(stringResource(R.string.settings_label_nuki_device_id)) },
+        supportingText = { Text(stringResource(R.string.settings_helper_device_id)) },
         singleLine = true,
         isError = !validNukiDeviceID,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
@@ -239,7 +306,8 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
     var validPort by remember { mutableStateOf(parseMqttPortArg(port.toIntOrNull()) != null) }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    TextField(
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         value = host,
         onValueChange = {
             host = it
@@ -249,12 +317,14 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
             }
         },
         label = { Text(stringResource(R.string.settings_label_mqtt_hostname)) },
+        supportingText = { Text(stringResource(R.string.settings_helper_mqtt_hostname)) },
         singleLine = true,
         isError = !validHost,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
     )
 
-    TextField(
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         value = port,
         onValueChange = {
             val num = parseMqttPortArg(it.toIntOrNull())
@@ -265,12 +335,17 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
             validPort = (num != null)
         },
         label = { Text(stringResource(R.string.settings_label_mqtt_port)) },
+        supportingText = { Text(stringResource(R.string.settings_helper_mqtt_port)) },
         singleLine = true,
         isError = !validPort,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Next
+        )
     )
 
-    TextField(
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         value = user,
         onValueChange = {
             user = it
@@ -281,7 +356,8 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
     )
 
-    TextField(
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         value = password,
         onValueChange = {
             password = it
@@ -298,12 +374,10 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
                 R.drawable.ic_visibility
             }
 
-            // Localized description for accessibility services
             val description = stringResource(
                 if (passwordVisible) R.string.settings_password_hide else R.string.settings_password_show
             )
 
-            // Toggle button to hide or display password
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                 Icon(painter = painterResource(iconRes), contentDescription = description)
             }
@@ -311,10 +385,26 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
     )
 
     Row(
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = stringResource(R.string.settings_label_mqtt_use_tls),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.settings_helper_mqtt_tls),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Switch(
-            modifier = Modifier.padding(end = 5.dp),
             checked = useTls,
             onCheckedChange = { enabled ->
                 useTls = enabled
@@ -329,11 +419,6 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
                     preferences.save(R.string.preferences_key_mqtt_port, NUKI_SESAMI_DEFAULT_MQTT_PORT)
                 }
             }
-        )
-        Text(
-            stringResource(R.string.settings_label_mqtt_use_tls),
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
         )
     }
 }
@@ -379,18 +464,35 @@ fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> 
         }
     }
 
-    TextField(
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         value = device,
         onValueChange = {},
         interactionSource = deviceInteractionSource,
         label = { Text(stringResource(R.string.settings_label_bluetooth_device)) },
+        supportingText = { Text(stringResource(R.string.settings_helper_bluetooth_device)) },
+        leadingIcon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_bluetooth),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+        },
+        trailingIcon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp)
+            )
+        },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         keyboardActions = KeyboardActions(),
         readOnly = true
     )
 
-    TextField(
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         value = channel,
         onValueChange = {
             val num = parseBluetoothChannelArg(it.toIntOrNull())
@@ -404,8 +506,10 @@ fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> 
             validChannel = (num != null)
         },
         label = { Text(stringResource(R.string.settings_label_bluetooth_channel)) },
+        supportingText = { Text(stringResource(R.string.settings_helper_bluetooth_channel)) },
         singleLine = true,
-        isError = !validChannel
+        isError = !validChannel,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
     )
 }
 
@@ -421,57 +525,56 @@ fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefer
     }
     var showBluetoothDeviceDialog by remember { mutableStateOf(false) }
 
-    Box {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Top,
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                horizontalAlignment = Alignment.Start
-            ) {
-                if (NUKI_SESAMI_DEMO_ENABLED) {
-                    SettingsViewSelectSimulation(
-                        preferences
-                    )
-                }
+            if (NUKI_SESAMI_DEMO_ENABLED) {
+                SettingsViewSelectSimulation(preferences)
+            }
 
-                SettingsViewSelectConnectionType(
-                    preferences,
-                    onPreferBluetooth = { preferBluetooth = it }
-                )
+            SettingsViewSelectConnectionType(
+                preferences = preferences,
+                onPreferBluetooth = { preferBluetooth = it }
+            )
 
-                SettingsViewNukiDeviceID(
-                    preferences
-                )
+            SettingsSectionCard(title = stringResource(R.string.settings_section_device)) {
+                SettingsViewNukiDeviceID(preferences)
+            }
 
-                if (preferBluetooth) {
+            if (preferBluetooth) {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_bluetooth)) {
                     SettingsViewBluetooth(
                         preferences = preferences,
                         showDeviceDialog = { showBluetoothDeviceDialog = true }
                     )
-                } else {
-                    SettingsViewMqtt(
-                        preferences = preferences
-                    )
+                }
+            } else {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_mqtt)) {
+                    SettingsViewMqtt(preferences)
                 }
             }
         }
 
-        when {
-            showBluetoothDeviceDialog -> {
-                BluetoothDeviceDialog(
-                    bluetoothAdapter = sesami.bluetoothAdapter,
-                    onDismiss = { showBluetoothDeviceDialog = false },
-                    onDeviceSelected = {
-                        showBluetoothDeviceDialog = false
-                        preferences.save(R.string.preferences_key_bluetooth_address, it.address)
-                        preferences.save(R.string.preferences_key_bluetooth_device, it.name)
-                    }
-                )
-            }
+        if (showBluetoothDeviceDialog) {
+            BluetoothDeviceDialog(
+                bluetoothAdapter = sesami.bluetoothAdapter,
+                onDismiss = { showBluetoothDeviceDialog = false },
+                onDeviceSelected = {
+                    showBluetoothDeviceDialog = false
+                    preferences.save(R.string.preferences_key_bluetooth_address, it.address)
+                    preferences.save(R.string.preferences_key_bluetooth_device, it.name)
+                }
+            )
         }
     }
 }
@@ -480,9 +583,11 @@ fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefer
 @Composable
 fun SettingsViewPreview() {
     val context = LocalContext.current
-    SettingsView(
-        sesami = NukiSesamiClient(context, null, null),
-        modifier = Modifier,
-        preferences = UserPreferences()
-    )
+    NukiSesamiAppTheme {
+        SettingsView(
+            sesami = NukiSesamiClient(context, null, null),
+            modifier = Modifier,
+            preferences = UserPreferences()
+        )
+    }
 }
