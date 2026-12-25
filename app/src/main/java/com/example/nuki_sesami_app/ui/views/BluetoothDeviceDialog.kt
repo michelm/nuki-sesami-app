@@ -3,6 +3,8 @@ package com.example.nuki_sesami_app.ui.views
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +14,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -28,33 +33,72 @@ fun BluetoothDeviceDialog(
     onDismiss: () -> Unit,
     onDeviceSelected: (SelectedBluetoothDevice) -> Unit
 ) {
-    val hasConnectPermission = ContextCompat.checkSelfPermission(
-        LocalContext.current,
-        Manifest.permission.BLUETOOTH_CONNECT
-    ) == PackageManager.PERMISSION_GRANTED
-
-    if (!hasConnectPermission) {
-        LaunchedEffect(Unit) {
-            onDismiss()
-        }
-        return
+    val context = LocalContext.current
+    var permissionGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) == PackageManager.PERMISSION_GRANTED
+        )
     }
 
-    val devices: List<SelectedBluetoothDevice>? = try {
-        bluetoothAdapter?.bondedDevices?.map { device ->
-            SelectedBluetoothDevice(
-                name = device.name ?: device.address,
-                address = device.address
-            )
-        } ?: emptyList()
-    } catch (_: SecurityException) {
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        permissionGranted = permissions[Manifest.permission.BLUETOOTH_CONNECT] == true ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    val devices: List<SelectedBluetoothDevice>? = if (
+        permissionGranted &&
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.BLUETOOTH_CONNECT
+        ) == PackageManager.PERMISSION_GRANTED
+    ) {
+        try {
+            bluetoothAdapter?.bondedDevices?.map { device ->
+                SelectedBluetoothDevice(
+                    name = device.name ?: device.address,
+                    address = device.address
+                )
+            } ?: emptyList()
+        } catch (_: SecurityException) {
+            null
+        }
+    } else {
         null
     }
 
     if (devices == null) {
-        LaunchedEffect(Unit) {
-            onDismiss()
-        }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.settings_select_bluetooth_device)) },
+            text = { Text(stringResource(R.string.settings_bluetooth_warn_no_permission)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.BLUETOOTH_CONNECT,
+                                Manifest.permission.BLUETOOTH_SCAN
+                            )
+                        )
+                    }
+                ) {
+                    Text(stringResource(R.string.settings_bluetooth_grant_permission))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.button_cancel))
+                }
+            }
+        )
         return
     }
 

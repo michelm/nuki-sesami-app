@@ -26,9 +26,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -86,21 +86,25 @@ fun TopAppBarActionIconButton(
 @Composable
 fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier: Modifier = Modifier) {
     var menuExpanded by remember { mutableStateOf(false) }
-    var viewSelected by remember { mutableStateOf(ViewSelected.LogicalView) }
-    var appBarTitleRID by remember { mutableIntStateOf(R.string.app_bar_title_home) }
-    var settingsChanged by remember { mutableStateOf(false) }
-    val openAboutDialog = remember { mutableStateOf(false) }
+    var viewSelected by rememberSaveable { mutableStateOf(ViewSelected.LogicalView) }
+    var settingsChanged by rememberSaveable { mutableStateOf(false) }
+    var openAboutDialog by rememberSaveable { mutableStateOf(false) }
     val sesamiConnected by sesami.connected.observeAsState()
+    val appBarTitleRID = when (viewSelected) {
+        ViewSelected.LogicalView -> R.string.app_bar_title_home
+        ViewSelected.DetailedStatusView -> R.string.app_bar_title_detailed_status
+        ViewSelected.SettingsView -> R.string.app_bar_title_settings
+    }
 
     RequestAppPermissions {
         sesami.activate()
     }
 
-    val changeView = fun (next: ViewSelected, titleID: Int): Int {
+    val changeView = fun (next: ViewSelected) {
         val current = viewSelected
 
         if (next == current) {
-            return titleID
+            return
         }
 
         if (current == ViewSelected.SettingsView && settingsChanged) {
@@ -114,14 +118,10 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
 
         viewSelected = next
         settingsChanged = false
-        return titleID
     }
 
     BackHandler(enabled = viewSelected != ViewSelected.LogicalView) {
-        appBarTitleRID = changeView(
-            ViewSelected.LogicalView,
-            R.string.app_bar_title_home
-        )
+        changeView(ViewSelected.LogicalView)
     }
 
     val openHoldPreferenceKey = stringResource(R.string.preferences_key_switch_openhold)
@@ -147,12 +147,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                     navigationIcon = { TopAppBarNavigationIcon(onClick = { menuExpanded = true }) },
                     actions = {
                         TopAppBarActionIconButton(
-                            onClick = {
-                                appBarTitleRID = changeView(
-                                    ViewSelected.LogicalView,
-                                    R.string.app_bar_title_home
-                                )
-                            },
+                            onClick = { changeView(ViewSelected.LogicalView) },
                             imageVector = if (viewSelected == ViewSelected.LogicalView) {
                                 Icons.Filled.Home
                             } else {
@@ -162,12 +157,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                         )
 
                         TopAppBarActionIconButton(
-                            onClick = {
-                                appBarTitleRID = changeView(
-                                    ViewSelected.DetailedStatusView,
-                                    R.string.app_bar_title_detailed_status
-                                )
-                            },
+                            onClick = { changeView(ViewSelected.DetailedStatusView) },
                             imageVector = if (viewSelected == ViewSelected.DetailedStatusView) {
                                 Icons.Filled.DateRange
                             } else {
@@ -178,6 +168,10 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
 
                         TopAppBarActionIconButton(
                             onClick = {
+                                if (viewSelected == ViewSelected.SettingsView && settingsChanged) {
+                                    sesami.configure(preferences)
+                                    settingsChanged = false
+                                }
                                 sesami.deactivate()
                                 sesami.activate()
                             },
@@ -187,12 +181,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                         )
 
                         TopAppBarActionIconButton(
-                            onClick = {
-                                appBarTitleRID = changeView(
-                                    ViewSelected.SettingsView,
-                                    R.string.app_bar_title_settings
-                                )
-                            },
+                            onClick = { changeView(ViewSelected.SettingsView) },
                             imageVector = if (viewSelected == ViewSelected.SettingsView) {
                                 Icons.Filled.Settings
                             } else {
@@ -206,7 +195,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_item_logical_view)) },
                         onClick = {
-                            appBarTitleRID = changeView(ViewSelected.LogicalView, R.string.app_bar_title_home)
+                            changeView(ViewSelected.LogicalView)
                             menuExpanded = false
                         },
                         leadingIcon = { Icon(Icons.Outlined.Home, contentDescription = null) }
@@ -214,10 +203,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_item_detailed_status)) },
                         onClick = {
-                            appBarTitleRID = changeView(
-                                ViewSelected.DetailedStatusView,
-                                R.string.app_bar_title_detailed_status
-                            )
+                            changeView(ViewSelected.DetailedStatusView)
                             menuExpanded = false
                         },
                         leadingIcon = { Icon(Icons.Outlined.DateRange, contentDescription = null) }
@@ -226,7 +212,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_item_settings)) },
                         onClick = {
-                            appBarTitleRID = changeView(ViewSelected.SettingsView, R.string.app_bar_title_settings)
+                            changeView(ViewSelected.SettingsView)
                             menuExpanded = false
                         },
                         leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) }
@@ -234,7 +220,7 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_item_about)) },
                         onClick = {
-                            openAboutDialog.value = true
+                            openAboutDialog = true
                             menuExpanded = false
                         },
                         leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) }
@@ -252,9 +238,9 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                 )
 
                 when {
-                    openAboutDialog.value -> {
+                    openAboutDialog -> {
                         AboutDialog(
-                            onDismissRequest = { openAboutDialog.value = false }
+                            onDismissRequest = { openAboutDialog = false }
                         )
                     }
                 }
