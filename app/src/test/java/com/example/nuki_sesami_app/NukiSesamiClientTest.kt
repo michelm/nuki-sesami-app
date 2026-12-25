@@ -3,9 +3,12 @@ package com.example.nuki_sesami_app
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.connections.NukiSesamiConnection
@@ -314,5 +317,39 @@ class NukiSesamiClientTest {
 
         composeRule.onNodeWithText("---").assertIsNotEnabled()
         composeRule.onNode(isToggleable()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun logicalViewDefaultsHoldSwitchToFalseOnFreshInstall() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+        fake.setConnected(true)
+        fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                LogicalView(
+                    sesami = client,
+                    modifier = Modifier,
+                    preferences = UserPreferences()
+                )
+            }
+        }
+
+        composeRule.onNode(isToggleable()).assertIsOff()
+        composeRule.onNodeWithText("open").performClick()
+        assertEquals(listOf("sesami/$deviceId/request/state" to "2"), fake.published)
+
+        composeRule.onNode(isToggleable()).performClick()
+        composeRule.onNode(isToggleable()).assertIsOn()
+        composeRule.onNodeWithText("open").performClick()
+        assertEquals(
+            listOf(
+                "sesami/$deviceId/request/state" to "2",
+                "sesami/$deviceId/request/state" to "3"
+            ),
+            fake.published
+        )
     }
 }
