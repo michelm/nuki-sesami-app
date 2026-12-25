@@ -49,7 +49,7 @@ Setup procedure:
       - _MQTT Port_: the port number of the **MQTT** broker (default: `1883` for plain TCP, or `8883` when TLS is enabled)
       - _MQTT Username_: the **MQTT** client username for this app (e.g., `android` when set up with `nuki-sesami-admin mosquitto`)
       - _MQTT Password_: the **MQTT** client password for this app (stored encrypted on-device and excluded from backups)
-      - _Use TLS (`ssl://`)_: optional toggle to connect over MQTT TLS (off by default for backward compatibility with plain LAN Mosquitto)
+      - _Use TLS (`ssl://`)_: optional toggle to connect over MQTT TLS (off by default for backward compatibility with plain LAN Mosquitto; trusts both system CAs and user-installed LAN CA certificates added in Android _Settings → Security → Encryption & credentials_)
     - **Bluetooth** *(pair the phone with the Raspberry Pi in Android Bluetooth settings first)*:
       - _Nuki device identifier_: the hexadecimal identifier of the _Nuki 3.0 Pro_ smart lock
       - _Bluetooth Device_: tap to select the paired _Raspberry Pi_ running `nuki-sesami-bluez` from the device list

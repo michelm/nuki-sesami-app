@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -181,8 +182,36 @@ class MqttClientTest {
             autoStart = false,
             useTls = true
         )
+        val tlsOptions = tlsClient.buildConnectionOptions()
         assertEquals("ssl://broker.example.com:8883", tlsClient.buildServerURI())
-        assertNotNull(tlsClient.buildConnectionOptions().socketFactory)
+        assertNotNull(tlsOptions.socketFactory)
+        assertTrue(tlsOptions.isHttpsHostnameVerificationEnabled)
         tlsClient.close()
+    }
+
+    @Test
+    fun networkSecurityConfigTrustsSystemAndUserCasWithoutCleartextHttp() {
+        val context = RuntimeEnvironment.getApplication()
+        val parser = context.resources.getXml(R.xml.network_security_config)
+        val certificateSources = mutableSetOf<String>()
+        var cleartextPermitted: Boolean? = null
+
+        var eventType = parser.eventType
+        while (eventType != XmlPullParser.END_DOCUMENT) {
+            if (eventType == XmlPullParser.START_TAG) {
+                when (parser.name) {
+                    "base-config" -> {
+                        cleartextPermitted = parser.getAttributeBooleanValue(null, "cleartextTrafficPermitted", true)
+                    }
+                    "certificates" -> {
+                        parser.getAttributeValue(null, "src")?.let { certificateSources.add(it) }
+                    }
+                }
+            }
+            eventType = parser.next()
+        }
+
+        assertEquals(false, cleartextPermitted)
+        assertEquals(setOf("system", "user"), certificateSources)
     }
 }
