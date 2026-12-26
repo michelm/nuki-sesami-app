@@ -60,7 +60,8 @@ class MainActivityInstrumentedTest {
     @Test
     fun opensAndClosesAboutDialogFromTopAppBar() {
         composeRule.onNodeWithContentDescription("About").performClick()
-        composeRule.onNodeWithText("Nuki Sesami").assertIsDisplayed()
-        composeRule.onNodeWithText("Close").performClick()
+        composeRule.onNodeWithText("nuki-sesami-app", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Close").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Close").assertDoesNotExist()
     }
 }
