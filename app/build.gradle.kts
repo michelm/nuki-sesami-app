@@ -101,6 +101,23 @@ fun loadReleaseSigning(): Map<String, String>? {
 
 val releaseSigning = loadReleaseSigning()
 
+val robolectricSdkConfigs = listOf(
+    "robolectricSdk31" to libs.robolectric.sdk31,
+    "robolectricSdk34" to libs.robolectric.sdk34,
+    "robolectricSdk35" to libs.robolectric.sdk35
+).map { (cfgName, dep) ->
+    configurations.create(cfgName) {
+        isTransitive = false
+    }.also { cfg ->
+        dependencies.add(cfg.name, dep)
+    }
+}
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+val prepareRobolectricSdks by tasks.registering(Copy::class) {
+    robolectricSdkConfigs.forEach { from(it) }
+    into(robolectricSdkDir)
+}
+
 android {
     namespace = "com.example.nuki_sesami_app"
     compileSdk = 35
@@ -166,7 +183,13 @@ android {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
             all {
+                it.dependsOn(prepareRobolectricSdks)
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty(
+                    "robolectric.dependency.dir",
+                    robolectricSdkDir.get().asFile.absolutePath
+                )
             }
         }
         managedDevices {
