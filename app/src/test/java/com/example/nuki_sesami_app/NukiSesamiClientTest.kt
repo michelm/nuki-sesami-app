@@ -1,6 +1,7 @@
 package com.example.nuki_sesami_app
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.connections.NukiSesamiConnection
@@ -18,9 +20,11 @@ import com.example.nuki_sesami_app.state.DoorSensorState
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
+import com.example.nuki_sesami_app.ui.views.DetailedStatusView
 import com.example.nuki_sesami_app.ui.views.LogicalView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -351,5 +355,82 @@ class NukiSesamiClientTest {
             ),
             fake.published
         )
+    }
+
+    @Test
+    fun tracksControllerOnlineLockLinkBatteryAndRelaysAndDisablesWhenControllerOffline() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+        fake.setConnected(true)
+        fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+        fake.emit("sesami/$deviceId/online", "1")
+        fake.emit("sesami/$deviceId/relay/openclose", "1")
+        fake.emit("sesami/$deviceId/relay/openhold", "0")
+        fake.emit("sesami/$deviceId/relay/opendoor", "0")
+        fake.emit("nuki/$deviceId/connected", "true")
+        fake.emit("nuki/$deviceId/batteryChargeState", "85")
+        fake.emit("nuki/$deviceId/batteryCritical", "false")
+        fake.emit("nuki/$deviceId/batteryCharging", "true")
+
+        assertEquals(true, client.controllerOnline.value)
+        assertEquals(true, client.lockConnected.value)
+        assertEquals(85, client.batteryCharge.value)
+        assertFalse(client.batteryCritical.value)
+        assertTrue(client.batteryCharging.value)
+        assertTrue(client.relayOpenClose.value)
+        assertFalse(client.relayOpenHold.value)
+        assertFalse(client.relayOpenDoor.value)
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                LogicalView(
+                    sesami = client,
+                    modifier = Modifier,
+                    preferences = UserPreferences()
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("open").assertIsEnabled()
+        composeRule.onNodeWithText("85% (charging)").performScrollTo().assertIsDisplayed()
+
+        // Controller goes offline via LWT -> button & hold switch disable and banner shows
+        fake.emit("sesami/$deviceId/online", "0")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Controller offline").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("open").assertIsNotEnabled()
+        composeRule.onNode(isToggleable()).assertIsNotEnabled()
+
+        // Broker disconnect resets all telemetry cleanly
+        fake.setConnected(false)
+        assertNull(client.controllerOnline.value)
+        assertNull(client.lockConnected.value)
+        assertNull(client.batteryCharge.value)
+        assertFalse(client.relayOpenClose.value)
+    }
+
+    @Test
+    fun detailedStatusViewDisplaysRelaysBatteryAndOnlineRows() {
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+        fake.setConnected(true)
+        fake.emit("sesami/$deviceId/online", "1")
+        fake.emit("sesami/$deviceId/relay/openclose", "1")
+        fake.emit("nuki/$deviceId/connected", "true")
+        fake.emit("nuki/$deviceId/batteryChargeState", "18")
+        fake.emit("nuki/$deviceId/batteryCritical", "true")
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                DetailedStatusView(sesami = client, modifier = Modifier)
+            }
+        }
+
+        composeRule.onNodeWithText("openclose").assertIsDisplayed()
+        composeRule.onNodeWithText("openhold").assertIsDisplayed()
+        composeRule.onNodeWithText("opendoor").assertIsDisplayed()
+        composeRule.onNodeWithText("18% (low)").performScrollTo().assertIsDisplayed()
     }
 }

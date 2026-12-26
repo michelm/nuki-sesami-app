@@ -93,15 +93,36 @@ fun TopAppBarActionIconButton(
 }
 
 @Composable
-fun ConnectionStatusPill(connected: Boolean, connectionType: ConnectionType, onClick: () -> Unit) {
+fun ConnectionStatusPill(
+    connected: Boolean,
+    connectionType: ConnectionType,
+    controllerOnline: Boolean? = null,
+    lockConnected: Boolean? = null,
+    onClick: () -> Unit
+) {
     val sesamiColors = LocalSesamiColors.current
-    val containerColor = if (connected) sesamiColors.statusOkContainer else sesamiColors.statusErrorContainer
-    val dotColor = if (connected) sesamiColors.statusOk else sesamiColors.statusError
-    val textColor = if (connected) sesamiColors.onStatusOkContainer else sesamiColors.onStatusErrorContainer
-    val label = if (connected) {
-        connectionTypeText(connectionType)
-    } else {
-        stringResource(R.string.connection_status_offline)
+    val isControllerOffline = connected && controllerOnline == false
+    val isLockOffline = connected && controllerOnline != false && lockConnected == false
+    val containerColor = when {
+        !connected || isControllerOffline -> sesamiColors.statusErrorContainer
+        isLockOffline -> sesamiColors.statusWarnContainer
+        else -> sesamiColors.statusOkContainer
+    }
+    val dotColor = when {
+        !connected || isControllerOffline -> sesamiColors.statusError
+        isLockOffline -> sesamiColors.statusWarn
+        else -> sesamiColors.statusOk
+    }
+    val textColor = when {
+        !connected || isControllerOffline -> sesamiColors.onStatusErrorContainer
+        isLockOffline -> sesamiColors.onStatusWarnContainer
+        else -> sesamiColors.onStatusOkContainer
+    }
+    val label = when {
+        !connected -> stringResource(R.string.connection_status_offline)
+        isControllerOffline -> stringResource(R.string.connection_status_controller_offline)
+        isLockOffline -> stringResource(R.string.connection_status_lock_offline)
+        else -> connectionTypeText(connectionType)
     }
 
     Surface(
@@ -140,6 +161,8 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
     var openAboutDialog by rememberSaveable { mutableStateOf(false) }
     val sesamiConnected by sesami.connected.observeAsState()
     val connectionType by sesami.connectionType.observeAsState()
+    val controllerOnline by sesami.controllerOnline.observeAsState()
+    val lockConnected by sesami.lockConnected.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val settingsAppliedMessage = stringResource(R.string.snackbar_settings_applied)
@@ -226,6 +249,8 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
                     ConnectionStatusPill(
                         connected = sesamiConnected,
                         connectionType = connectionType,
+                        controllerOnline = controllerOnline,
+                        lockConnected = lockConnected,
                         onClick = { changeView(ViewSelected.DetailedStatusView) }
                     )
 

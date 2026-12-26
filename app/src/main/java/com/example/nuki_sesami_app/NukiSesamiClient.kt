@@ -82,6 +82,30 @@ open class NukiSesamiClient(
     var connected = ObservableState(false)
         protected set
 
+    var controllerOnline = ObservableState<Boolean?>(null)
+        protected set
+
+    var lockConnected = ObservableState<Boolean?>(null)
+        protected set
+
+    var batteryCharge = ObservableState<Int?>(null)
+        protected set
+
+    var batteryCritical = ObservableState(false)
+        protected set
+
+    var batteryCharging = ObservableState(false)
+        protected set
+
+    var relayOpenClose = ObservableState(false)
+        protected set
+
+    var relayOpenHold = ObservableState(false)
+        protected set
+
+    var relayOpenDoor = ObservableState(false)
+        protected set
+
     private var connection: NukiSesamiConnection? = null
     private val connectionSubscriptions = mutableListOf<() -> Unit>()
 
@@ -123,6 +147,22 @@ open class NukiSesamiClient(
         doorSensor.value = DoorSensorState.Unknown
         lockState.value = LockState.Undefined
         version.value = "0.0.0"
+        controllerOnline.value = null
+        lockConnected.value = null
+        batteryCharge.value = null
+        batteryCritical.value = false
+        batteryCharging.value = false
+        relayOpenClose.value = false
+        relayOpenHold.value = false
+        relayOpenDoor.value = false
+    }
+
+    private fun parseBoolPayload(message: String): Boolean? {
+        return when (message.trim().lowercase()) {
+            "1", "true", "yes" -> true
+            "0", "false", "no" -> false
+            else -> null
+        }
     }
 
     private fun connectorSubscribe(connection: NukiSesamiConnection) {
@@ -161,11 +201,44 @@ open class NukiSesamiClient(
                         }
 
                         "sesami/$nukiDeviceID/mode" -> doorMode.value = DoorMode.from(message)
+                        "sesami/$nukiDeviceID/online" -> {
+                            parseBoolPayload(message)?.let { controllerOnline.value = it }
+                        }
+
+                        "sesami/$nukiDeviceID/relay/openclose" -> {
+                            parseBoolPayload(message)?.let { relayOpenClose.value = it }
+                        }
+
+                        "sesami/$nukiDeviceID/relay/openhold" -> {
+                            parseBoolPayload(message)?.let { relayOpenHold.value = it }
+                        }
+
+                        "sesami/$nukiDeviceID/relay/opendoor" -> {
+                            parseBoolPayload(message)?.let { relayOpenDoor.value = it }
+                        }
+
                         "nuki/$nukiDeviceID/doorsensorState" -> {
                             doorSensor.value = DoorSensorState.from(message)
                         }
 
                         "nuki/$nukiDeviceID/state" -> lockState.value = LockState.from(message)
+                        "nuki/$nukiDeviceID/connected" -> {
+                            parseBoolPayload(message)?.let { lockConnected.value = it }
+                        }
+
+                        "nuki/$nukiDeviceID/batteryChargeState" -> {
+                            message.trim().toIntOrNull()?.takeIf { it in 0..100 }?.let {
+                                batteryCharge.value = it
+                            }
+                        }
+
+                        "nuki/$nukiDeviceID/batteryCritical" -> {
+                            parseBoolPayload(message)?.let { batteryCritical.value = it }
+                        }
+
+                        "nuki/$nukiDeviceID/batteryCharging" -> {
+                            parseBoolPayload(message)?.let { batteryCharging.value = it }
+                        }
                     }
                 }
             }

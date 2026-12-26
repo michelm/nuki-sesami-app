@@ -294,6 +294,11 @@ class BluetoothService internal constructor(
         notify("sesami/$nukiDeviceID/relay/opendoor", if (msg.params.relay.opendoor) 1 else 0)
         notify("sesami/$nukiDeviceID/relay/openhold", if (msg.params.relay.openhold) 1 else 0)
         notify("sesami/$nukiDeviceID/relay/openclose", if (msg.params.relay.openclose) 1 else 0)
+        msg.params.online?.let { notify("sesami/$nukiDeviceID/online", if (it) "1" else "0") }
+        msg.params.nuki.connected?.let { notify("nuki/$nukiDeviceID/connected", it.toString()) }
+        msg.params.nuki.battery?.let { notify("nuki/$nukiDeviceID/batteryChargeState", it.toString()) }
+        msg.params.nuki.batteryCritical?.let { notify("nuki/$nukiDeviceID/batteryCritical", it.toString()) }
+        msg.params.nuki.batteryCharging?.let { notify("nuki/$nukiDeviceID/batteryCharging", it.toString()) }
     }
 
     /** Process a single message; at present only status messages are supported */

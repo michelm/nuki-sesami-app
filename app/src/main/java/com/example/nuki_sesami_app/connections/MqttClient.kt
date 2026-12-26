@@ -97,8 +97,16 @@ class MqttClient(
         return listOf(
             "nuki/$nukiDeviceID/state",
             "nuki/$nukiDeviceID/doorsensorState",
+            "nuki/$nukiDeviceID/connected",
+            "nuki/$nukiDeviceID/batteryChargeState",
+            "nuki/$nukiDeviceID/batteryCritical",
+            "nuki/$nukiDeviceID/batteryCharging",
+            "sesami/$nukiDeviceID/online",
             "sesami/$nukiDeviceID/state",
             "sesami/$nukiDeviceID/mode",
+            "sesami/$nukiDeviceID/relay/openclose",
+            "sesami/$nukiDeviceID/relay/openhold",
+            "sesami/$nukiDeviceID/relay/opendoor",
             "sesami/$nukiDeviceID/version"
         )
     }

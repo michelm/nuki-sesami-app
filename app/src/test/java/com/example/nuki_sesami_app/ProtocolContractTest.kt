@@ -95,7 +95,16 @@ class ProtocolContractTest {
 
     @Test
     fun bluetoothJsonRpcPayloadsMatchContract() {
-        val bt = loadContract().getAsJsonObject("bluetooth_jsonrpc")
+        val contract = loadContract()
+        assertEquals("1.1.0", contract["contract_version"].asString)
+        val topics = contract.getAsJsonObject("mqtt_topics")
+        assertEquals("sesami/{devid}/online", topics["sesami_online"].asString)
+        assertEquals("nuki/{devid}/connected", topics["nuki_connected"].asString)
+        assertEquals("nuki/{devid}/batteryChargeState", topics["nuki_battery_charge"].asString)
+        assertEquals("nuki/{devid}/batteryCritical", topics["nuki_battery_critical"].asString)
+        assertEquals("nuki/{devid}/batteryCharging", topics["nuki_battery_charging"].asString)
+
+        val bt = contract.getAsJsonObject("bluetooth_jsonrpc")
 
         val statusJson = bt.getAsJsonObject("status_notification").toString()
         val parsed = gson.fromJson(statusJson, StatusMessage::class.java)
@@ -104,6 +113,11 @@ class ProtocolContractTest {
         assertEquals("status", parsed.method)
         assertEquals(LockState.Locked, LockState.from(parsed.params.nuki.lock))
         assertEquals(DoorSensorState.DoorClosed, DoorSensorState.from(parsed.params.nuki.doorsensor))
+        assertEquals(true, parsed.params.nuki.connected)
+        assertEquals(85, parsed.params.nuki.battery)
+        assertEquals(false, parsed.params.nuki.batteryCritical)
+        assertEquals(false, parsed.params.nuki.batteryCharging)
+        assertEquals(true, parsed.params.online)
         assertEquals(DoorState.Closed, DoorState.from(parsed.params.door.state))
         assertEquals(DoorMode.OpenClose, DoorMode.from(parsed.params.door.mode))
 

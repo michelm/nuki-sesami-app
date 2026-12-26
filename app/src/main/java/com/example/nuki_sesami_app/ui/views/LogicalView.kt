@@ -212,6 +212,11 @@ fun LogicalView(
     val door by sesami.doorState.observeAsState()
     val lock by sesami.lockState.observeAsState()
     val connected by sesami.connected.observeAsState()
+    val controllerOnline by sesami.controllerOnline.observeAsState()
+    val lockConnected by sesami.lockConnected.observeAsState()
+    val batteryCharge by sesami.batteryCharge.observeAsState()
+    val batteryCritical by sesami.batteryCritical.observeAsState()
+    val batteryCharging by sesami.batteryCharging.observeAsState()
     val connectionType by sesami.connectionType.observeAsState()
     val connectionError by sesami.connectionError.observeAsState()
     val sesamiColors = LocalSesamiColors.current
@@ -219,6 +224,8 @@ fun LogicalView(
     val openingMessage = stringResource(R.string.home_snackbar_opening)
     val openingHoldMessage = stringResource(R.string.home_snackbar_opening_hold)
     val closingMessage = stringResource(R.string.home_snackbar_closing)
+    val batteryChargingSuffix = stringResource(R.string.battery_charging_suffix)
+    val batteryLowSuffix = stringResource(R.string.battery_low_suffix)
 
     var hold by remember {
         mutableStateOf(
@@ -229,8 +236,9 @@ fun LogicalView(
         )
     }
 
-    val buttonEnabled = connected && action != DoorAction.None
-    val isTransitioning = connected && door == DoorState.Opened
+    val effectiveOnline = connected && controllerOnline != false
+    val buttonEnabled = effectiveOnline && action != DoorAction.None
+    val isTransitioning = effectiveOnline && door == DoorState.Opened
 
     val targetContainerColor = when {
         !buttonEnabled -> sesamiColors.cardBorder
@@ -262,6 +270,70 @@ fun LogicalView(
                 onOpenStatus = onOpenStatus,
                 onRetry = onRetry
             )
+        } else if (controllerOnline == false || lockConnected == false) {
+            val isControllerDown = controllerOnline == false
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (isControllerDown) sesamiColors.statusErrorContainer else sesamiColors.statusWarnContainer,
+                border = BorderStroke(
+                    1.dp,
+                    (if (isControllerDown) sesamiColors.statusError else sesamiColors.statusWarn).copy(alpha = 0.35f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenStatus)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = if (isControllerDown) sesamiColors.statusError else sesamiColors.statusWarn,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                if (isControllerDown) {
+                                    R.string.connection_status_controller_offline
+                                } else {
+                                    R.string.connection_status_lock_offline
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isControllerDown) {
+                                sesamiColors.onStatusErrorContainer
+                            } else {
+                                sesamiColors.onStatusWarnContainer
+                            }
+                        )
+                        Text(
+                            text = stringResource(
+                                if (isControllerDown) {
+                                    R.string.home_controller_offline_subtitle
+                                } else {
+                                    R.string.home_lock_offline_subtitle
+                                }
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = (
+                                if (isControllerDown) {
+                                    sesamiColors.onStatusErrorContainer
+                                } else {
+                                    sesamiColors.onStatusWarnContainer
+                                }
+                                ).copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
 
         // Tactile circular hero action button with outer halo / transition ring
@@ -346,7 +418,7 @@ fun LogicalView(
         }
 
         // Hold door open pill card
-        val holdEnabled = connected && action == DoorAction.Open
+        val holdEnabled = effectiveOnline && action == DoorAction.Open
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -483,6 +555,40 @@ fun LogicalView(
                         else -> null
                     }
                 )
+
+                val batteryPercent = batteryCharge
+                if (batteryPercent != null) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                        color = sesamiColors.cardBorder
+                    )
+                    val batteryText = when {
+                        batteryCharging -> "$batteryPercent% ($batteryChargingSuffix)"
+                        batteryCritical -> "$batteryPercent% ($batteryLowSuffix)"
+                        else -> "$batteryPercent%"
+                    }
+                    LogicalStatusRow(
+                        label = stringResource(R.string.home_label_battery),
+                        value = batteryText,
+                        tooltipRes = R.string.tooltip_lock_battery,
+                        badgeColor = when {
+                            batteryCritical -> sesamiColors.statusErrorContainer
+                            batteryCharging -> sesamiColors.statusOkContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        iconTint = when {
+                            batteryCritical -> sesamiColors.statusError
+                            batteryCharging -> sesamiColors.statusOk
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        valueColor = when {
+                            batteryCritical -> sesamiColors.statusError
+                            batteryCharging -> sesamiColors.statusOk
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        iconPainter = painterResource(R.drawable.ic_battery)
+                    )
+                }
             }
         }
     }
