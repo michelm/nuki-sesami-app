@@ -3,6 +3,7 @@ package com.example.nuki_sesami_app.ui.views
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -124,6 +126,41 @@ private fun StatusKeyValueRow(caption: String, value: String, valueColor: Color 
 }
 
 @Composable
+private fun RelayStatusPill(label: String, active: Boolean) {
+    val sesamiColors = LocalSesamiColors.current
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = sesamiColors.tileBackground,
+        border = BorderStroke(1.dp, if (active) sesamiColors.statusOk else sesamiColors.cardBorder)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(
+                        color = if (active) sesamiColors.statusOk else MaterialTheme.colorScheme.onSurfaceVariant,
+                        shape = CircleShape
+                    )
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (active) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    }
+}
+
+@Composable
 fun DetailedStatusView(
     sesami: NukiSesamiClient,
     modifier: Modifier = Modifier,
@@ -137,6 +174,14 @@ fun DetailedStatusView(
     val lock by sesami.lockState.observeAsState()
     val serverVersion by sesami.version.observeAsState()
     val connected by sesami.connected.observeAsState()
+    val controllerOnline by sesami.controllerOnline.observeAsState()
+    val lockConnected by sesami.lockConnected.observeAsState()
+    val batteryCharge by sesami.batteryCharge.observeAsState()
+    val batteryCritical by sesami.batteryCritical.observeAsState()
+    val batteryCharging by sesami.batteryCharging.observeAsState()
+    val relayOpenClose by sesami.relayOpenClose.observeAsState()
+    val relayOpenHold by sesami.relayOpenHold.observeAsState()
+    val relayOpenDoor by sesami.relayOpenDoor.observeAsState()
     val simulated by sesami.simulated.observeAsState()
     val activated by sesami.activated.observeAsState()
     val connectionType by sesami.connectionType.observeAsState()
@@ -147,6 +192,10 @@ fun DetailedStatusView(
     val copiedMessage = stringResource(R.string.snackbar_error_copied)
     val yesLabel = stringResource(R.string.status_value_yes)
     val noLabel = stringResource(R.string.status_value_no)
+    val onlineLabel = stringResource(R.string.status_value_online)
+    val offlineLabel = stringResource(R.string.status_value_offline)
+    val batteryChargingSuffix = stringResource(R.string.battery_charging_suffix)
+    val batteryLowSuffix = stringResource(R.string.battery_low_suffix)
 
     Column(
         modifier = modifier
@@ -197,6 +246,24 @@ fun DetailedStatusView(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RelayStatusPill(
+                        label = stringResource(R.string.status_relay_openclose),
+                        active = relayOpenClose
+                    )
+                    RelayStatusPill(
+                        label = stringResource(R.string.status_relay_openhold),
+                        active = relayOpenHold
+                    )
+                    RelayStatusPill(
+                        label = stringResource(R.string.status_relay_opendoor),
+                        active = relayOpenDoor
+                    )
+                }
             }
         }
 
@@ -228,6 +295,42 @@ fun DetailedStatusView(
                     valueColor = if (connected) sesamiColors.statusOk else sesamiColors.statusError
                 )
                 HorizontalDivider(color = sesamiColors.cardBorder)
+
+                controllerOnline?.let { isOnline ->
+                    StatusKeyValueRow(
+                        caption = stringResource(R.string.status_label_controller_online),
+                        value = if (isOnline) onlineLabel else offlineLabel,
+                        valueColor = if (isOnline) sesamiColors.statusOk else sesamiColors.statusError
+                    )
+                    HorizontalDivider(color = sesamiColors.cardBorder)
+                }
+
+                lockConnected?.let { isLockOnline ->
+                    StatusKeyValueRow(
+                        caption = stringResource(R.string.status_label_lock_link),
+                        value = if (isLockOnline) onlineLabel else offlineLabel,
+                        valueColor = if (isLockOnline) sesamiColors.statusOk else sesamiColors.statusWarn
+                    )
+                    HorizontalDivider(color = sesamiColors.cardBorder)
+                }
+
+                batteryCharge?.let { charge ->
+                    val batteryText = when {
+                        batteryCharging -> "$charge% ($batteryChargingSuffix)"
+                        batteryCritical -> "$charge% ($batteryLowSuffix)"
+                        else -> "$charge%"
+                    }
+                    StatusKeyValueRow(
+                        caption = stringResource(R.string.status_label_lock_battery),
+                        value = batteryText,
+                        valueColor = when {
+                            batteryCritical -> sesamiColors.statusError
+                            batteryCharging -> sesamiColors.statusOk
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                    HorizontalDivider(color = sesamiColors.cardBorder)
+                }
 
                 StatusKeyValueRow(
                     caption = stringResource(R.string.detailed_status_view_activated),

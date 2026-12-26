@@ -125,8 +125,16 @@ class MqttClientTest {
             listOf(
                 "nuki/3807B7EC/state",
                 "nuki/3807B7EC/doorsensorState",
+                "nuki/3807B7EC/connected",
+                "nuki/3807B7EC/batteryChargeState",
+                "nuki/3807B7EC/batteryCritical",
+                "nuki/3807B7EC/batteryCharging",
+                "sesami/3807B7EC/online",
                 "sesami/3807B7EC/state",
                 "sesami/3807B7EC/mode",
+                "sesami/3807B7EC/relay/openclose",
+                "sesami/3807B7EC/relay/openhold",
+                "sesami/3807B7EC/relay/opendoor",
                 "sesami/3807B7EC/version"
             ),
             client.subscriptionTopics()
