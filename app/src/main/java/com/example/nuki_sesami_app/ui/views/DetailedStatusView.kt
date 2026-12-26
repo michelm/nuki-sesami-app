@@ -1,36 +1,47 @@
 package com.example.nuki_sesami_app.ui.views
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.nuki_sesami_app.NukiSesamiClient
 import com.example.nuki_sesami_app.R
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
@@ -41,29 +52,84 @@ import com.example.nuki_sesami_app.ui.misc.doorSensorText
 import com.example.nuki_sesami_app.ui.misc.doorStateText
 import com.example.nuki_sesami_app.ui.misc.lockStateText
 import com.example.nuki_sesami_app.ui.misc.observeAsState
+import com.example.nuki_sesami_app.ui.theme.LocalSesamiColors
+import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 
 @Composable
-fun DetailedStatusViewEntry(icon: ImageVector, caption: String, state: String, tint: Color? = null) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically
+private fun StatusSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 10.dp)
+    )
+}
+
+@Composable
+private fun StatusStatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    val sesamiColors = LocalSesamiColors.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = sesamiColors.tileBackground,
+        border = BorderStroke(1.dp, sesamiColors.cardBorder)
     ) {
-        IconButton(
-            onClick = { /* No action */ },
-            enabled = false
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (tint != null) {
-                Icon(imageVector = icon, contentDescription = null, tint = tint)
-            } else {
-                Icon(imageVector = icon, contentDescription = null)
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = valueColor
+            )
         }
-        Text("$caption: ")
-        Text(state, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
-fun DetailedStatusView(sesami: NukiSesamiClient, modifier: Modifier = Modifier) {
+private fun StatusKeyValueRow(caption: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor
+        )
+    }
+}
+
+@Composable
+fun DetailedStatusView(
+    sesami: NukiSesamiClient,
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
+    onFeedback: (String) -> Unit = {}
+) {
     val action by sesami.doorAction.observeAsState()
     val door by sesami.doorState.observeAsState()
     val mode by sesami.doorMode.observeAsState()
@@ -76,97 +142,194 @@ fun DetailedStatusView(sesami: NukiSesamiClient, modifier: Modifier = Modifier) 
     val connectionType by sesami.connectionType.observeAsState()
     val connectionError by sesami.connectionError.observeAsState()
 
+    val sesamiColors = LocalSesamiColors.current
+    val clipboardManager = LocalClipboardManager.current
+    val copiedMessage = stringResource(R.string.snackbar_error_copied)
+    val yesLabel = stringResource(R.string.status_value_yes)
+    val noLabel = stringResource(R.string.status_value_no)
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.Top,
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        DetailedStatusViewEntry(
-            Icons.Filled.CheckCircle,
-            stringResource(R.string.detailed_status_view_door_action),
-            doorActionText(action)
-        )
-
-        DetailedStatusViewEntry(
-            Icons.Filled.Home,
-            stringResource(R.string.detailed_status_view_door_state),
-            doorStateText(door)
-        )
-
-        DetailedStatusViewEntry(
-            Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_door_mode),
-            doorModeText(mode)
-        )
-
-        DetailedStatusViewEntry(
-            Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_door_sensor),
-            doorSensorText(sensor)
-        )
-
-        DetailedStatusViewEntry(
-            Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_lock_state),
-            lockStateText(lock)
-        )
-
-        if (NUKI_SESAMI_DEMO_ENABLED) {
-            DetailedStatusViewEntry(
-                Icons.Filled.Star,
-                stringResource(R.string.detailed_status_view_simulated),
-                simulated.toString(),
-                tint = if (simulated) MaterialTheme.colorScheme.primary else null
-            )
+        // Card 1: Door & Lock 2x2 grid
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, sesamiColors.cardBorder)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                StatusSectionTitle(stringResource(R.string.status_section_door_and_lock))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatusStatTile(
+                        label = stringResource(R.string.detailed_status_view_door_state),
+                        value = doorStateText(door),
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatusStatTile(
+                        label = stringResource(R.string.detailed_status_view_door_mode),
+                        value = doorModeText(mode),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatusStatTile(
+                        label = stringResource(R.string.detailed_status_view_lock_state),
+                        value = lockStateText(lock),
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatusStatTile(
+                        label = stringResource(R.string.detailed_status_view_door_sensor),
+                        value = doorSensorText(sensor),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
 
-        DetailedStatusViewEntry(
-            Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_server_version),
-            serverVersion
-        )
+        // Card 2: Connection & Service
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, sesamiColors.cardBorder)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                StatusSectionTitle(stringResource(R.string.status_section_connection))
 
-        DetailedStatusViewEntry(
-            Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_activated),
-            activated.toString()
-        )
-
-        DetailedStatusViewEntry(
-            icon = if (connected) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-            caption = stringResource(R.string.detailed_status_view_connected),
-            state = connected.toString(),
-            tint = if (connected) null else MaterialTheme.colorScheme.error
-        )
-
-        DetailedStatusViewEntry(
-            Icons.Filled.Info,
-            stringResource(R.string.detailed_status_view_connection_type),
-            connectionTypeText(connectionType)
-        )
-
-        HorizontalDivider(
-            thickness = 2.dp,
-            modifier = Modifier.padding(5.dp)
-        )
-
-        if (connectionError.isNotEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextField(
-                    modifier = Modifier
-                        .padding(start = 5.dp, end = 5.dp)
-                        .fillMaxWidth(),
-                    value = connectionError,
-                    readOnly = true,
-                    onValueChange = {},
-                    label = { Text(stringResource(R.string.detailed_status_view_connection_error)) },
-                    singleLine = false
+                StatusKeyValueRow(
+                    caption = stringResource(R.string.detailed_status_view_door_action),
+                    value = doorActionText(action)
                 )
+                HorizontalDivider(color = sesamiColors.cardBorder)
+
+                StatusKeyValueRow(
+                    caption = stringResource(R.string.detailed_status_view_connection_type),
+                    value = connectionTypeText(connectionType)
+                )
+                HorizontalDivider(color = sesamiColors.cardBorder)
+
+                StatusKeyValueRow(
+                    caption = stringResource(R.string.detailed_status_view_connected),
+                    value = if (connected) yesLabel else noLabel,
+                    valueColor = if (connected) sesamiColors.statusOk else sesamiColors.statusError
+                )
+                HorizontalDivider(color = sesamiColors.cardBorder)
+
+                StatusKeyValueRow(
+                    caption = stringResource(R.string.detailed_status_view_activated),
+                    value = if (activated) yesLabel else noLabel
+                )
+                HorizontalDivider(color = sesamiColors.cardBorder)
+
+                StatusKeyValueRow(
+                    caption = stringResource(R.string.detailed_status_view_server_version),
+                    value = serverVersion
+                )
+
+                if (NUKI_SESAMI_DEMO_ENABLED) {
+                    HorizontalDivider(color = sesamiColors.cardBorder)
+                    StatusKeyValueRow(
+                        caption = stringResource(R.string.detailed_status_view_simulated),
+                        value = if (simulated) yesLabel else noLabel
+                    )
+                }
+            }
+        }
+
+        // Card 3: Connection Error (with Copy and Retry actions)
+        if (connectionError.isNotEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = sesamiColors.statusErrorContainer,
+                border = BorderStroke(1.dp, sesamiColors.statusError.copy(alpha = 0.4f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = sesamiColors.statusError,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.detailed_status_view_connection_error),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = sesamiColors.onStatusErrorContainer
+                        )
+                    }
+
+                    Text(
+                        text = connectionError,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = sesamiColors.onStatusErrorContainer
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                clipboardManager.setText(AnnotatedString(connectionError))
+                                onFeedback(copiedMessage)
+                            },
+                            border = BorderStroke(1.dp, sesamiColors.statusError.copy(alpha = 0.5f)),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_content_copy),
+                                contentDescription = null,
+                                tint = sesamiColors.onStatusErrorContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.button_copy),
+                                color = sesamiColors.onStatusErrorContainer
+                            )
+                        }
+
+                        if (!connected) {
+                            Button(
+                                onClick = onRetry,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = sesamiColors.statusError,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.button_retry))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -176,8 +339,10 @@ fun DetailedStatusView(sesami: NukiSesamiClient, modifier: Modifier = Modifier) 
 @Composable
 fun DetailedStatusViewPreview() {
     val context = LocalContext.current
-    DetailedStatusView(
-        modifier = Modifier,
-        sesami = NukiSesamiClient(context, null, null)
-    )
+    NukiSesamiAppTheme {
+        DetailedStatusView(
+            modifier = Modifier,
+            sesami = NukiSesamiClient(context, null, null)
+        )
+    }
 }

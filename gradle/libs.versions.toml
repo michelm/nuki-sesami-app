@@ -4,6 +4,9 @@ kotlin = "1.9.24"
 ktlintPlugin = "12.1.2"
 roborazzi = "1.39.0"
 robolectric = "4.14.1"
+robolectricSdk31 = "12-robolectric-7732740-i7"
+robolectricSdk34 = "14-robolectric-10818077-i7"
+robolectricSdk35 = "15-robolectric-12650502-i7"
 coroutinesTest = "1.8.1"
 coreKtx = "1.15.0"
 junit = "4.13.2"
@@ -33,6 +36,9 @@ androidx-material3 = { group = "androidx.compose.material3", name = "material3" 
 org-eclipse-paho-client-mqtt = { group = "org.eclipse.paho", name = "org.eclipse.paho.mqttv5.client", version.ref = "pahoMqtt" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectric-sdk31 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk31" }
+robolectric-sdk34 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk34" }
+robolectric-sdk35 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk35" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }

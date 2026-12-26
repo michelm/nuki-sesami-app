@@ -11,10 +11,10 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -159,28 +159,28 @@ class SettingsAndStatusUxTest {
         )
 
         // Toggle MQTT TLS switch on/off: switches default port 1883 <-> 8883 without overriding custom ports
-        composeRule.onNodeWithText("Use TLS (ssl://)").assertIsDisplayed()
-        composeRule.onAllNodes(isToggleable())[1].performClick()
+        composeRule.onNodeWithText("Use TLS (ssl://)").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(isToggleable()).performScrollTo().performClick()
         assertTrue(prefs.load(R.string.preferences_key_mqtt_use_tls, false))
         assertEquals(8883, prefs.load(R.string.preferences_key_mqtt_port, 1883))
 
-        composeRule.onAllNodes(isToggleable())[1].performClick()
+        composeRule.onNode(isToggleable()).performScrollTo().performClick()
         assertFalse(prefs.load(R.string.preferences_key_mqtt_use_tls, true))
         assertEquals(1883, prefs.load(R.string.preferences_key_mqtt_port, 8883))
 
         // Custom port must be preserved when enabling TLS
-        composeRule.onNodeWithText("MQTT Port").performTextReplacement("11883")
-        composeRule.onAllNodes(isToggleable())[1].performClick()
+        composeRule.onNodeWithText("MQTT Port").performScrollTo().performTextReplacement("11883")
+        composeRule.onNode(isToggleable()).performScrollTo().performClick()
         assertTrue(prefs.load(R.string.preferences_key_mqtt_use_tls, false))
         assertEquals(11883, prefs.load(R.string.preferences_key_mqtt_port, 1883))
 
-        // Switch to Bluetooth mode and tap Bluetooth Device field twice to verify dialog re-opens
-        composeRule.onAllNodes(isToggleable())[0].performClick()
-        composeRule.onNodeWithText("Bluetooth Device").performClick()
+        // Switch to Bluetooth mode via segmented button and tap Bluetooth Device field twice
+        composeRule.onNodeWithText("Bluetooth").performScrollTo().performClick()
+        composeRule.onNodeWithText("Bluetooth Device").performScrollTo().performClick()
         composeRule.onNodeWithText("Select Device").assertIsDisplayed()
         composeRule.onNodeWithText("cancel").performClick()
 
-        composeRule.onNodeWithText("Bluetooth Device").performClick()
+        composeRule.onNodeWithText("Bluetooth Device").performScrollTo().performClick()
         composeRule.onNodeWithText("Select Device").assertIsDisplayed()
         composeRule.onNodeWithText("cancel").performClick()
     }
@@ -233,10 +233,10 @@ class SettingsAndStatusUxTest {
 
         // Back from Status returns to Home without invoking fallback exit
         composeRule.onNodeWithContentDescription("Status").performClick()
-        composeRule.onNodeWithText("Status").assertIsDisplayed()
+        composeRule.onNodeWithText("DOOR & LOCK").assertIsDisplayed()
         composeRule.runOnUiThread { backDispatcher.onBackPressed() }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("hold").assertIsDisplayed()
+        composeRule.onNodeWithText("Hold door open").assertIsDisplayed()
         assertEquals(0, fallbackBackCount)
 
         // Back from Settings after changing host returns to Home and triggers reconnect
@@ -244,7 +244,7 @@ class SettingsAndStatusUxTest {
         composeRule.onNodeWithText("MQTT Hostname").performTextReplacement("10.0.0.9")
         composeRule.runOnUiThread { backDispatcher.onBackPressed() }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("hold").assertIsDisplayed()
+        composeRule.onNodeWithText("Hold door open").assertIsDisplayed()
         assertEquals(2, connectionCreations)
         assertEquals(0, fallbackBackCount)
 
@@ -290,7 +290,7 @@ class SettingsAndStatusUxTest {
 
         // Switch connection type to Bluetooth on Settings and press Refresh without leaving Settings
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.onAllNodes(isToggleable())[0].performClick()
+        composeRule.onNodeWithText("Bluetooth").performClick()
         composeRule.onNodeWithContentDescription("Refresh").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf(ConnectionType.MQTT, ConnectionType.Bluetooth), createdTypes)
@@ -338,15 +338,14 @@ class SettingsAndStatusUxTest {
 
         // Navigate to Status, open About dialog, and simulate rotation / state restoration
         composeRule.onNodeWithContentDescription("Status").performClick()
-        composeRule.onNodeWithContentDescription("Menu").performClick()
-        composeRule.onNodeWithText("About").performClick()
+        composeRule.onNodeWithContentDescription("About").performClick()
         composeRule.onNodeWithText("Close").assertIsDisplayed()
 
         restorationTester.emulateSavedInstanceStateRestore()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Close").assertIsDisplayed()
         composeRule.onNodeWithText("Close").performClick()
-        composeRule.onAllNodesWithText("Status")[0].assertIsDisplayed()
+        composeRule.onNodeWithText("DOOR & LOCK").assertIsDisplayed()
 
         // Navigate to Settings, edit hostname, simulate restoration, then leave Settings -> reconnects
         composeRule.onNodeWithContentDescription("Settings").performClick()
@@ -358,5 +357,53 @@ class SettingsAndStatusUxTest {
         composeRule.onNodeWithContentDescription("Home").performClick()
         composeRule.waitForIdle()
         assertEquals(2, connectionCreations)
+    }
+
+    @Test
+    fun homeDisconnectBannerNavigatesToStatusAndRetriesConnection() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).grantPermissions(*requiredAppPermissions())
+        val prefs = UserPreferences(app).apply {
+            save(R.string.preferences_key_prefer_bluetooth, false)
+            save(R.string.preferences_key_mqtt_hostname, "192.168.1.50")
+        }
+
+        var connectionCreations = 0
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = "3807B7EC",
+            uiDispatcher = { it() },
+            connectionFactory = {
+                connectionCreations += 1
+                FakeConnection().apply {
+                    onStart = {
+                        setConnected(false)
+                        setError("Broker unreachable")
+                    }
+                }
+            }
+        )
+        client.configure(prefs)
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                MainScreen(preferences = prefs, sesami = client, modifier = Modifier)
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(1, connectionCreations)
+        composeRule.onNodeWithText("Connection lost").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, connectionCreations)
+
+        // Tapping disconnect banner navigates directly to Status error card
+        composeRule.onNodeWithText("Connection lost").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("DOOR & LOCK").assertIsDisplayed()
+        composeRule.onNodeWithText("Copy").performScrollTo().assertIsDisplayed()
     }
 }

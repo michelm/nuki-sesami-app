@@ -96,6 +96,27 @@ class ComposeScreenSnapshotTest {
     }
 
     @Test
+    fun logicalViewConnectedClosedDarkMode() {
+        val client = buildClient { fake ->
+            fake.setConnected(true)
+            fake.emit("sesami/$deviceId/version", "3.0.2")
+            fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+            fake.emit("sesami/$deviceId/mode", DoorMode.OpenClose.value.toString())
+            fake.emit("nuki/$deviceId/state", LockState.Locked.value.toString())
+            fake.emit("nuki/$deviceId/doorsensorState", DoorSensorState.DoorClosed.value.toString())
+        }
+
+        composeRule.setContent {
+            NukiSesamiAppTheme(darkTheme = true, dynamicColor = false) {
+                LogicalView(sesami = client, modifier = Modifier, preferences = UserPreferences())
+            }
+        }
+
+        composeRule.onNodeWithText("open").assertIsEnabled()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
     fun logicalViewConnectedOpenHold() {
         val client = buildClient { fake ->
             fake.setConnected(true)
