@@ -35,6 +35,7 @@ class MqttLiveIntegrationTest {
         val connectedLatch = CountDownLatch(1)
         val versionLatch = CountDownLatch(1)
         val openHoldLatch = CountDownLatch(1)
+        val openHoldModeLatch = CountDownLatch(1)
         val closedAgainLatch = CountDownLatch(1)
         val latestVersion = AtomicReference("")
         val latestMode = AtomicReference(DoorMode.Unknown)
@@ -54,7 +55,11 @@ class MqttLiveIntegrationTest {
                         }
                     }
                     "sesami/$devId/mode" -> {
-                        latestMode.set(DoorMode.from(message))
+                        val mode = DoorMode.from(message)
+                        latestMode.set(mode)
+                        if (mode == DoorMode.OpenHold) {
+                            openHoldModeLatch.countDown()
+                        }
                     }
                     "sesami/$devId/state" -> {
                         when (DoorState.from(message)) {
@@ -76,6 +81,7 @@ class MqttLiveIntegrationTest {
 
             client.publish("sesami/$devId/request/state", DoorRequestState.OpenHold.value.toString())
             assertTrue("Timed out waiting for DoorState.OpenHold", openHoldLatch.await(15, TimeUnit.SECONDS))
+            assertTrue("Timed out waiting for DoorMode.OpenHold", openHoldModeLatch.await(15, TimeUnit.SECONDS))
             assertEquals(DoorMode.OpenHold, latestMode.get())
 
             client.publish("sesami/$devId/request/state", DoorRequestState.Close.value.toString())
