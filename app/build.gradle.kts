@@ -45,7 +45,7 @@ fun computeVersionCode(versionName: String): Int {
     return major * 1_000_000 + minor * 10_000 + patch * 100 + preReleaseOffset
 }
 
-val appVersionName: String = (project.findProperty("nukiVersionName") as String?) ?: "1.4.0"
+val appVersionName: String = (project.findProperty("nukiVersionName") as String?) ?: "2.0.0"
 val appVersionCode: Int = (project.findProperty("nukiVersionCode") as String?)?.toIntOrNull()
     ?: computeVersionCode(appVersionName)
 
