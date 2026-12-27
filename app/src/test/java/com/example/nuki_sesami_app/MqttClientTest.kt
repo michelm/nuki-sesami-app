@@ -90,8 +90,8 @@ class MqttClientTest {
             bluetoothAdapter = null,
             coroutineScope = null,
             nukiDeviceID = "3807B7EC",
-            mqttHostname = "",
-            mqttPort = 1883,
+            mqttHostname = "127.0.0.1",
+            mqttPort = 0,
             uiDispatcher = { it() }
         )
 

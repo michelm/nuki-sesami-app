@@ -253,6 +253,8 @@ class NukiSesamiClientTest {
     fun activateWithBluetoothFailurePreservesErrorAndRemainsInactive() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = UserPreferences(context).apply {
+            save(R.string.preferences_key_nuki_device_id, deviceId)
+            save(R.string.preferences_key_bluetooth_address, "AA:BB:CC:DD:EE:FF")
             save(R.string.preferences_key_simulation_mode, false)
             save(R.string.preferences_key_prefer_bluetooth, true)
         }

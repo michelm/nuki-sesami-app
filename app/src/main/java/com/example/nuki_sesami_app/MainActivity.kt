@@ -2,6 +2,7 @@ package com.example.nuki_sesami_app
 
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,6 +11,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEMO_ENABLED
 import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.base.applyProvisioningConfig
+import com.example.nuki_sesami_app.base.parseProvisioningInput
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 import com.example.nuki_sesami_app.ui.views.MainScreen
 import com.example.nuki_sesami_app.ui.views.ViewSelected
@@ -24,6 +27,16 @@ open class MainActivity : FragmentActivity() {
         return NukiSesamiClient(this, bluetoothManager?.adapter, lifecycleScope)
     }
 
+    private fun handleProvisioningIntent(intent: Intent?): Boolean {
+        val data = intent?.data ?: return false
+        if (!"nuki-sesami".equals(data.scheme, ignoreCase = true)) {
+            return false
+        }
+        val parsed = parseProvisioningInput(data.toString()) ?: return false
+        applyProvisioningConfig(parsed, preferences)
+        return true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -35,13 +48,20 @@ open class MainActivity : FragmentActivity() {
             preferences.save(R.string.preferences_key_simulation_mode, false)
         }
 
+        val importedFromDeepLink = handleProvisioningIntent(intent)
+
         sesami = createSesamiClient(bluetoothManager)
         sesami.configure(preferences)
 
-        val initialView = if (intent?.action == ACTION_OPEN_STATUS) {
-            ViewSelected.DetailedStatusView
+        val initialView = when {
+            importedFromDeepLink -> ViewSelected.SettingsView
+            intent?.action == ACTION_OPEN_STATUS -> ViewSelected.DetailedStatusView
+            else -> ViewSelected.LogicalView
+        }
+        val initialFeedback = if (importedFromDeepLink) {
+            getString(R.string.settings_import_success)
         } else {
-            ViewSelected.LogicalView
+            null
         }
 
         setContent {
@@ -50,9 +70,20 @@ open class MainActivity : FragmentActivity() {
                     preferences = preferences,
                     sesami = sesami,
                     modifier = Modifier,
-                    initialView = initialView
+                    initialView = initialView,
+                    initialFeedback = initialFeedback
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::preferences.isInitialized && handleProvisioningIntent(intent) && ::sesami.isInitialized) {
+            sesami.configure(preferences)
+            sesami.deactivate()
+            sesami.activate()
         }
     }
 

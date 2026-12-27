@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -159,11 +160,13 @@ fun MainScreen(
     preferences: UserPreferences,
     sesami: NukiSesamiClient,
     modifier: Modifier = Modifier,
-    initialView: ViewSelected = ViewSelected.LogicalView
+    initialView: ViewSelected = ViewSelected.LogicalView,
+    initialFeedback: String? = null
 ) {
     var viewSelected by rememberSaveable { mutableStateOf(initialView) }
     var settingsChanged by rememberSaveable { mutableStateOf(false) }
     var openAboutDialog by rememberSaveable { mutableStateOf(false) }
+    var initialFeedbackShown by rememberSaveable { mutableStateOf(false) }
     val sesamiConnected by sesami.connected.observeAsState()
     val connectionType by sesami.connectionType.observeAsState()
     val controllerOnline by sesami.controllerOnline.observeAsState()
@@ -182,6 +185,13 @@ fun MainScreen(
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+        }
+    }
+
+    LaunchedEffect(initialFeedback) {
+        if (!initialFeedback.isNullOrBlank() && !initialFeedbackShown) {
+            initialFeedbackShown = true
+            snackbarHostState.showSnackbar(message = initialFeedback, duration = SnackbarDuration.Short)
         }
     }
 
@@ -339,6 +349,7 @@ fun MainScreen(
                     sesami = sesami,
                     viewSelected = viewSelected,
                     onOpenStatus = { changeView(ViewSelected.DetailedStatusView) },
+                    onOpenSettings = { changeView(ViewSelected.SettingsView) },
                     onRetry = reconnect,
                     onFeedback = showFeedback,
                     modifier = modifier.padding(innerPadding)
@@ -361,6 +372,7 @@ fun MainContent(
     viewSelected: ViewSelected,
     modifier: Modifier = Modifier,
     onOpenStatus: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onRetry: () -> Unit = {},
     onFeedback: (String) -> Unit = {}
 ) {
@@ -370,6 +382,7 @@ fun MainContent(
             modifier = modifier,
             preferences = preferences,
             onOpenStatus = onOpenStatus,
+            onOpenSettings = onOpenSettings,
             onRetry = onRetry,
             onFeedback = onFeedback
         )
@@ -381,7 +394,12 @@ fun MainContent(
             onFeedback = onFeedback
         )
 
-        ViewSelected.SettingsView -> SettingsView(sesami, modifier, preferences)
+        ViewSelected.SettingsView -> SettingsView(
+            sesami = sesami,
+            modifier = modifier,
+            preferences = preferences,
+            onFeedback = onFeedback
+        )
     }
 }
 

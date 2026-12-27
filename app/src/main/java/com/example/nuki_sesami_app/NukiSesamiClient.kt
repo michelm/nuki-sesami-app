@@ -90,6 +90,9 @@ open class NukiSesamiClient(
     var activated = ObservableState(false)
         protected set
 
+    var configured = ObservableState(false)
+        protected set
+
     var simulated = ObservableState(false)
         protected set
 
@@ -135,6 +138,24 @@ open class NukiSesamiClient(
 
     companion object {
         const val AUTO_FALLBACK_TIMEOUT_MS = 5_000L
+    }
+
+    init {
+        configured.value = computeConfigured()
+    }
+
+    private fun computeConfigured(): Boolean {
+        if (simulated.value) {
+            return true
+        }
+        if (nukiDeviceID.isBlank()) {
+            return false
+        }
+        return when (transportMode.value) {
+            TransportMode.Mqtt -> mqttHostname.isNotBlank()
+            TransportMode.Bluetooth -> bluetoothAddress.isNotBlank()
+            TransportMode.Auto -> mqttHostname.isNotBlank() || bluetoothAddress.isNotBlank()
+        }
     }
 
     private fun getMqttClient(): MqttClient {
@@ -330,6 +351,10 @@ open class NukiSesamiClient(
         }
 
         deactivate()
+        configured.value = computeConfigured()
+        if (connectionFactory == null && !configured.value) {
+            return
+        }
         if (!simulated.value && transportMode.value == TransportMode.Auto) {
             connectionType.value = if (isOnLanNetwork()) ConnectionType.MQTT else ConnectionType.Bluetooth
         }
@@ -409,6 +434,7 @@ open class NukiSesamiClient(
             mode == TransportMode.Mqtt -> ConnectionType.MQTT
             else -> if (isOnLanNetwork()) ConnectionType.MQTT else ConnectionType.Bluetooth
         }
+        configured.value = computeConfigured()
     }
 
     open fun openDoor(hold: Boolean) {
