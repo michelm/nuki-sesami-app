@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,6 +67,7 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_MQTT_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_BLUETOOTH_CHANNEL
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_MQTT_PORT
 import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.connections.TransportMode
 import com.example.nuki_sesami_app.ui.theme.LocalSesamiColors
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 import java.net.URI
@@ -164,65 +167,49 @@ fun SettingsViewSelectSimulation(preferences: UserPreferences) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsViewSelectConnectionType(preferences: UserPreferences, onPreferBluetooth: (Boolean) -> Unit) {
-    var preferBluetooth by remember {
-        mutableStateOf(
-            preferences.load(
-                R.string.preferences_key_prefer_bluetooth,
-                false
-            )
-        )
-    }
+fun SettingsViewSelectConnectionType(
+    selectedMode: TransportMode,
+    preferences: UserPreferences,
+    onSelectMode: (TransportMode) -> Unit
+) {
+    val options = listOf(
+        Triple(TransportMode.Auto, R.string.connection_type_auto, null),
+        Triple(TransportMode.Mqtt, R.string.connection_type_mqtt, R.drawable.ic_wifi),
+        Triple(TransportMode.Bluetooth, R.string.connection_type_bluetooth, R.drawable.ic_bluetooth)
+    )
 
     SingleChoiceSegmentedButtonRow(
         modifier = Modifier.fillMaxWidth()
     ) {
-        SegmentedButton(
-            selected = !preferBluetooth,
-            onClick = {
-                if (preferBluetooth) {
-                    preferBluetooth = false
-                    preferences.save(R.string.preferences_key_prefer_bluetooth, false)
-                    onPreferBluetooth(false)
+        options.forEachIndexed { index, (mode, labelRes, iconRes) ->
+            val selected = selectedMode == mode
+            SegmentedButton(
+                selected = selected,
+                onClick = {
+                    if (!selected) {
+                        TransportMode.save(preferences, mode)
+                        onSelectMode(mode)
+                    }
+                },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                icon = {
+                    if (iconRes != null) {
+                        Icon(
+                            painter = painterResource(iconRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        SegmentedButtonDefaults.Icon(active = selected)
+                    }
                 }
-            },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_wifi),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+            ) {
+                Text(
+                    text = stringResource(labelRes),
+                    maxLines = 1,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                 )
             }
-        ) {
-            Text(
-                text = stringResource(R.string.connection_type_mqtt),
-                fontWeight = if (!preferBluetooth) FontWeight.SemiBold else FontWeight.Normal
-            )
-        }
-
-        SegmentedButton(
-            selected = preferBluetooth,
-            onClick = {
-                if (!preferBluetooth) {
-                    preferBluetooth = true
-                    preferences.save(R.string.preferences_key_prefer_bluetooth, true)
-                    onPreferBluetooth(true)
-                }
-            },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_bluetooth),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        ) {
-            Text(
-                text = stringResource(R.string.connection_type_bluetooth),
-                fontWeight = if (preferBluetooth) FontWeight.SemiBold else FontWeight.Normal
-            )
         }
     }
 }
@@ -384,6 +371,7 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
         }
     )
 
+    val tlsSwitchLabel = stringResource(R.string.settings_label_mqtt_use_tls)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -393,7 +381,7 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
-                text = stringResource(R.string.settings_label_mqtt_use_tls),
+                text = tlsSwitchLabel,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -405,6 +393,7 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
             )
         }
         Switch(
+            modifier = Modifier.semantics { contentDescription = tlsSwitchLabel },
             checked = useTls,
             onCheckedChange = { enabled ->
                 useTls = enabled
@@ -514,14 +503,50 @@ fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> 
 }
 
 @Composable
-fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, preferences: UserPreferences) {
-    var preferBluetooth by remember {
+fun SettingsViewSecurity(preferences: UserPreferences) {
+    var requireBiometric by remember {
         mutableStateOf(
             preferences.load(
-                R.string.preferences_key_prefer_bluetooth,
+                R.string.preferences_key_require_biometric,
                 false
             )
         )
+    }
+    val biometricLabel = stringResource(R.string.settings_label_require_biometric)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = biometricLabel,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.settings_helper_require_biometric),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            modifier = Modifier.semantics { contentDescription = biometricLabel },
+            checked = requireBiometric,
+            onCheckedChange = { enabled ->
+                requireBiometric = enabled
+                preferences.save(R.string.preferences_key_require_biometric, enabled)
+            }
+        )
+    }
+}
+
+@Composable
+fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, preferences: UserPreferences) {
+    var transportMode by remember {
+        mutableStateOf(TransportMode.load(preferences))
     }
     var showBluetoothDeviceDialog by remember { mutableStateOf(false) }
 
@@ -543,25 +568,32 @@ fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefer
             }
 
             SettingsViewSelectConnectionType(
+                selectedMode = transportMode,
                 preferences = preferences,
-                onPreferBluetooth = { preferBluetooth = it }
+                onSelectMode = { transportMode = it }
             )
 
             SettingsSectionCard(title = stringResource(R.string.settings_section_device)) {
                 SettingsViewNukiDeviceID(preferences)
             }
 
-            if (preferBluetooth) {
+            if (transportMode == TransportMode.Mqtt || transportMode == TransportMode.Auto) {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_mqtt)) {
+                    SettingsViewMqtt(preferences)
+                }
+            }
+
+            if (transportMode == TransportMode.Bluetooth || transportMode == TransportMode.Auto) {
                 SettingsSectionCard(title = stringResource(R.string.settings_section_bluetooth)) {
                     SettingsViewBluetooth(
                         preferences = preferences,
                         showDeviceDialog = { showBluetoothDeviceDialog = true }
                     )
                 }
-            } else {
-                SettingsSectionCard(title = stringResource(R.string.settings_section_mqtt)) {
-                    SettingsViewMqtt(preferences)
-                }
+            }
+
+            SettingsSectionCard(title = stringResource(R.string.settings_section_security)) {
+                SettingsViewSecurity(preferences)
             }
         }
 

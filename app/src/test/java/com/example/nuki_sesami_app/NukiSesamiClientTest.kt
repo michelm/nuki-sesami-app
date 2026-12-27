@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.example.nuki_sesami_app.base.UserPreferences
 import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.connections.NukiSesamiConnection
+import com.example.nuki_sesami_app.connections.TransportMode
 import com.example.nuki_sesami_app.state.DoorAction
 import com.example.nuki_sesami_app.state.DoorMode
 import com.example.nuki_sesami_app.state.DoorSensorState
@@ -22,6 +23,10 @@ import com.example.nuki_sesami_app.state.LockState
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 import com.example.nuki_sesami_app.ui.views.DetailedStatusView
 import com.example.nuki_sesami_app.ui.views.LogicalView
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -432,5 +437,123 @@ class NukiSesamiClientTest {
         composeRule.onNodeWithText("openhold").assertIsDisplayed()
         composeRule.onNodeWithText("opendoor").assertIsDisplayed()
         composeRule.onNodeWithText("18% (low)").performScrollTo().assertIsDisplayed()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun autoTransportPrefersMqttOnLanAndFallsBackToBluetoothOnTimeout() = runTest {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = UserPreferences(app).apply {
+            TransportMode.save(this, TransportMode.Auto)
+        }
+        val createdTypes = mutableListOf<ConnectionType>()
+        val mqttFake = FakeConnection()
+        val btFake = FakeConnection().apply { onStart = { setConnected(true) } }
+
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = this,
+            nukiDeviceID = deviceId,
+            uiDispatcher = { it() },
+            connectionFactory = { type ->
+                createdTypes.add(type)
+                if (type == ConnectionType.MQTT) mqttFake else btFake
+            },
+            isOnLanNetwork = { true },
+            autoFallbackTimeoutMs = 1_000L
+        )
+
+        client.configure(prefs)
+        client.activate()
+        runCurrent()
+
+        assertEquals(listOf(ConnectionType.MQTT), createdTypes)
+        assertEquals(ConnectionType.MQTT, client.connectionType.value)
+
+        // MQTT stays disconnected past timeout -> automatically falls back to Bluetooth
+        advanceTimeBy(1_100L)
+        runCurrent()
+
+        assertEquals(listOf(ConnectionType.MQTT, ConnectionType.Bluetooth), createdTypes)
+        assertEquals(ConnectionType.Bluetooth, client.connectionType.value)
+        assertTrue(client.connected.value)
+        assertEquals(1, mqttFake.closedCount)
+
+        client.deactivate()
+    }
+
+    @Test
+    fun autoTransportUsesBluetoothImmediatelyWhenOffLan() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = UserPreferences(app).apply {
+            TransportMode.save(this, TransportMode.Auto)
+        }
+        val createdTypes = mutableListOf<ConnectionType>()
+
+        val client = NukiSesamiClient(
+            context = app,
+            bluetoothAdapter = null,
+            coroutineScope = null,
+            nukiDeviceID = deviceId,
+            uiDispatcher = { it() },
+            connectionFactory = { type ->
+                createdTypes.add(type)
+                FakeConnection().apply { onStart = { setConnected(true) } }
+            },
+            isOnLanNetwork = { false }
+        )
+
+        client.configure(prefs)
+        client.activate()
+
+        assertEquals(listOf(ConnectionType.Bluetooth), createdTypes)
+        assertEquals(ConnectionType.Bluetooth, client.connectionType.value)
+        client.deactivate()
+    }
+
+    @Test
+    fun biometricConfirmationGatesOpenDoorActionWhenEnabled() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = UserPreferences(app).apply {
+            save(R.string.preferences_key_switch_openhold, false)
+            save(R.string.preferences_key_require_biometric, true)
+        }
+        val fake = FakeConnection()
+        val client = createClient(fake)
+        client.activate()
+        fake.setConnected(true)
+        fake.emit("sesami/$deviceId/state", DoorState.Closed.value.toString())
+
+        var shouldAuthenticate = false
+        val feedbackMessages = mutableListOf<String>()
+
+        composeRule.setContent {
+            NukiSesamiAppTheme {
+                LogicalView(
+                    sesami = client,
+                    modifier = Modifier,
+                    preferences = prefs,
+                    onFeedback = { feedbackMessages.add(it) },
+                    authenticate = { onSuccess, onError ->
+                        if (shouldAuthenticate) {
+                            onSuccess()
+                        } else {
+                            onError("Auth rejected")
+                        }
+                    }
+                )
+            }
+        }
+
+        // Rejected auth blocks openDoor and surfaces error feedback
+        composeRule.onNodeWithText("open").performClick()
+        assertTrue(fake.published.isEmpty())
+        assertEquals(listOf("Auth rejected"), feedbackMessages)
+
+        // Approved auth executes openDoor
+        shouldAuthenticate = true
+        composeRule.onNodeWithText("open").performClick()
+        assertEquals(listOf("sesami/$deviceId/request/state" to "2"), fake.published)
     }
 }

@@ -155,8 +155,13 @@ fun ConnectionStatusPill(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier: Modifier = Modifier) {
-    var viewSelected by rememberSaveable { mutableStateOf(ViewSelected.LogicalView) }
+fun MainScreen(
+    preferences: UserPreferences,
+    sesami: NukiSesamiClient,
+    modifier: Modifier = Modifier,
+    initialView: ViewSelected = ViewSelected.LogicalView
+) {
+    var viewSelected by rememberSaveable { mutableStateOf(initialView) }
     var settingsChanged by rememberSaveable { mutableStateOf(false) }
     var openAboutDialog by rememberSaveable { mutableStateOf(false) }
     val sesamiConnected by sesami.connected.observeAsState()
@@ -221,10 +226,11 @@ fun MainScreen(preferences: UserPreferences, sesami: NukiSesamiClient, modifier:
     }
 
     val openHoldPreferenceKey = stringResource(R.string.preferences_key_switch_openhold)
+    val requireBiometricPreferenceKey = stringResource(R.string.preferences_key_require_biometric)
 
-    DisposableEffect(preferences, openHoldPreferenceKey) {
+    DisposableEffect(preferences, openHoldPreferenceKey, requireBiometricPreferenceKey) {
         val unsubscribe = preferences.subscribe { key, _ ->
-            if (key != openHoldPreferenceKey) {
+            if (key != openHoldPreferenceKey && key != requireBiometricPreferenceKey) {
                 // Remember settings have changed; use updated settings when leaving view
                 settingsChanged = true
             }

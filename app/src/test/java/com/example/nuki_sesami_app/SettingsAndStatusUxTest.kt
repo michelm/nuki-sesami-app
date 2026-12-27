@@ -160,19 +160,28 @@ class SettingsAndStatusUxTest {
 
         // Toggle MQTT TLS switch on/off: switches default port 1883 <-> 8883 without overriding custom ports
         composeRule.onNodeWithText("Use TLS (ssl://)").performScrollTo().assertIsDisplayed()
-        composeRule.onNode(isToggleable()).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Use TLS (ssl://)").performScrollTo().performClick()
         assertTrue(prefs.load(R.string.preferences_key_mqtt_use_tls, false))
         assertEquals(8883, prefs.load(R.string.preferences_key_mqtt_port, 1883))
 
-        composeRule.onNode(isToggleable()).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Use TLS (ssl://)").performScrollTo().performClick()
         assertFalse(prefs.load(R.string.preferences_key_mqtt_use_tls, true))
         assertEquals(1883, prefs.load(R.string.preferences_key_mqtt_port, 8883))
 
         // Custom port must be preserved when enabling TLS
         composeRule.onNodeWithText("MQTT Port").performScrollTo().performTextReplacement("11883")
-        composeRule.onNode(isToggleable()).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Use TLS (ssl://)").performScrollTo().performClick()
         assertTrue(prefs.load(R.string.preferences_key_mqtt_use_tls, false))
         assertEquals(11883, prefs.load(R.string.preferences_key_mqtt_port, 1883))
+
+        // Toggle optional biometric confirmation switch
+        composeRule.onNodeWithContentDescription("Require authentication").performScrollTo().performClick()
+        assertTrue(prefs.load(R.string.preferences_key_require_biometric, false))
+
+        // Switch to Auto mode -> both MQTT and Bluetooth sections are shown
+        composeRule.onNodeWithText("Auto").performScrollTo().performClick()
+        composeRule.onNodeWithText("MQTT Hostname").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bluetooth Device").performScrollTo().assertIsDisplayed()
 
         // Switch to Bluetooth mode via segmented button and tap Bluetooth Device field twice
         composeRule.onNodeWithText("Bluetooth").performScrollTo().performClick()

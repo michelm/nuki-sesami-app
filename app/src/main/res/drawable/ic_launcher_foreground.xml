@@ -1,14 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-  <group android:scaleX="0.6"
-      android:scaleY="0.6"
-      android:translateX="192"
-      android:translateY="192">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Smart door archway inside 66dp adaptive safe zone -->
     <path
-        android:fillColor="@android:color/white"
-        android:pathData="M288,560.61Q254.15,560.61 230.77,537.23Q207.39,513.85 207.39,480Q207.39,446.15 230.77,422.77Q254.15,399.39 288,399.39Q321.85,399.39 345.23,422.77Q368.61,446.15 368.61,480Q368.61,513.85 345.23,537.23Q321.85,560.61 288,560.61ZM288,700Q196.46,700 132.23,635.77Q68,571.54 68,480Q68,388.46 132.23,324.23Q196.46,260 288,260Q350.31,260 402.81,292.69Q455.31,325.39 483.69,380L835.77,380L935.77,480L781.92,621.07L703.69,565.31L635.54,621.84L546.46,556L495.69,556Q476.31,623.23 417.31,661.61Q358.31,700 288,700ZM288,648Q352.54,648 400.15,606.73Q447.77,565.46 453.62,504L564.31,504L633.92,554.85L701.08,499.69L779,554.62L860.62,479L814.62,432L448.62,432Q430.77,380.54 387.65,346.27Q344.54,312 288,312Q218,312 169,361Q120,410 120,480Q120,550 169,599Q218,648 288,648Z"/>
-  </group>
+        android:pathData="M35,75 V49 A19,19 0 0,1 73,49 V75"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Threshold bar -->
+    <path
+        android:pathData="M29,76 H79"
+        android:strokeColor="#FF93C5FD"
+        android:strokeWidth="4.0"
+        android:strokeLineCap="round" />
+    <!-- Key ring -->
+    <path
+        android:pathData="M54,40.5 A8.5,8.5 0 1,1 54,57.5 A8.5,8.5 0 1,1 54,40.5 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.2"
+        android:strokeLineJoin="round" />
+    <!-- Center accent dot -->
+    <path
+        android:fillColor="#FF93C5FD"
+        android:pathData="M54,46.2 A2.8,2.8 0 1,1 54,51.8 A2.8,2.8 0 1,1 54,46.2 Z" />
+    <!-- Key shaft and bitting teeth -->
+    <path
+        android:pathData="M54,57.5 V69.5 M54,63.5 H60.5 M54,68.5 H58.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

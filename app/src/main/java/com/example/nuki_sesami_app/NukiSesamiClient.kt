@@ -3,6 +3,8 @@ package com.example.nuki_sesami_app
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_BLUETOOTH_ADDRESS
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_DEFAULT_BLUETOOTH_CHANNEL
@@ -19,6 +21,7 @@ import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.connections.DummyConnection
 import com.example.nuki_sesami_app.connections.MqttClient
 import com.example.nuki_sesami_app.connections.NukiSesamiConnection
+import com.example.nuki_sesami_app.connections.TransportMode
 import com.example.nuki_sesami_app.errors.BluetoothServiceError
 import com.example.nuki_sesami_app.state.DoorAction
 import com.example.nuki_sesami_app.state.DoorMode
@@ -27,6 +30,21 @@ import com.example.nuki_sesami_app.state.DoorSensorState
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private fun defaultIsOnLanNetwork(context: Context): Boolean {
+    return try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    } catch (_: Exception) {
+        true
+    }
+}
 
 open class NukiSesamiClient(
     val context: Context,
@@ -47,7 +65,9 @@ open class NukiSesamiClient(
             block()
         }
     },
-    private val connectionFactory: ((ConnectionType) -> NukiSesamiConnection?)? = null
+    private val connectionFactory: ((ConnectionType) -> NukiSesamiConnection?)? = null,
+    private val isOnLanNetwork: () -> Boolean = { defaultIsOnLanNetwork(context) },
+    private val autoFallbackTimeoutMs: Long = AUTO_FALLBACK_TIMEOUT_MS
 ) {
     var doorState = ObservableState(DoorState.Unknown)
         protected set
@@ -71,6 +91,9 @@ open class NukiSesamiClient(
         protected set
 
     var simulated = ObservableState(false)
+        protected set
+
+    var transportMode = ObservableState(TransportMode.Mqtt)
         protected set
 
     var connectionType = ObservableState(ConnectionType.MQTT)
@@ -108,6 +131,11 @@ open class NukiSesamiClient(
 
     private var connection: NukiSesamiConnection? = null
     private val connectionSubscriptions = mutableListOf<() -> Unit>()
+    private var autoFallbackJob: Job? = null
+
+    companion object {
+        const val AUTO_FALLBACK_TIMEOUT_MS = 5_000L
+    }
 
     private fun getMqttClient(): MqttClient {
         return MqttClient(
@@ -170,7 +198,10 @@ open class NukiSesamiClient(
             connection.connected.subscribe { value ->
                 uiDispatcher {
                     connected.value = value
-                    if (!value) {
+                    if (value) {
+                        autoFallbackJob?.cancel()
+                        autoFallbackJob = null
+                    } else {
                         resetTelemetryState()
                     }
                 }
@@ -250,22 +281,60 @@ open class NukiSesamiClient(
         }
     }
 
+    private fun createConnection(type: ConnectionType): NukiSesamiConnection? {
+        return if (connectionFactory != null) {
+            connectionFactory.invoke(type)
+        } else {
+            when (type) {
+                ConnectionType.MQTT -> getMqttClient()
+                ConnectionType.Bluetooth -> getBluetoothService()
+                ConnectionType.Simulated -> DummyConnection(coroutineScope, nukiDeviceID, autoStart = false)
+            }
+        }
+    }
+
+    private fun switchAutoToBluetoothIfDisconnected() {
+        if (!activated.value ||
+            connected.value ||
+            simulated.value ||
+            transportMode.value != TransportMode.Auto ||
+            connectionType.value != ConnectionType.MQTT
+        ) {
+            return
+        }
+
+        Log.i(
+            "sesami",
+            "Auto transport: MQTT not connected after ${autoFallbackTimeoutMs}ms; falling back to Bluetooth"
+        )
+        connectionSubscriptions.forEach { it() }
+        connectionSubscriptions.clear()
+        connection?.close()
+        connection = null
+        resetTelemetryState()
+        connectionType.value = ConnectionType.Bluetooth
+
+        val btConnection = createConnection(ConnectionType.Bluetooth)
+        if (btConnection == null) {
+            activated.value = false
+            return
+        }
+        connection = btConnection
+        connectorSubscribe(btConnection)
+        btConnection.start()
+    }
+
     open fun activate() {
         if (activated.value) {
             return
         }
 
         deactivate()
-        val newConnection = if (connectionFactory != null) {
-            connectionFactory.invoke(connectionType.value)
-        } else {
-            when (connectionType.value) {
-                ConnectionType.MQTT -> getMqttClient()
-                ConnectionType.Bluetooth -> getBluetoothService()
-                ConnectionType.Simulated -> DummyConnection(coroutineScope, nukiDeviceID, autoStart = false)
-            }
+        if (!simulated.value && transportMode.value == TransportMode.Auto) {
+            connectionType.value = if (isOnLanNetwork()) ConnectionType.MQTT else ConnectionType.Bluetooth
         }
 
+        val newConnection = createConnection(connectionType.value)
         if (newConnection == null) {
             activated.value = false
             return
@@ -275,9 +344,25 @@ open class NukiSesamiClient(
         connectorSubscribe(newConnection)
         activated.value = true
         newConnection.start()
+
+        if (!simulated.value &&
+            transportMode.value == TransportMode.Auto &&
+            connectionType.value == ConnectionType.MQTT &&
+            !connected.value &&
+            coroutineScope != null
+        ) {
+            autoFallbackJob = coroutineScope.launch {
+                delay(autoFallbackTimeoutMs)
+                uiDispatcher {
+                    switchAutoToBluetoothIfDisconnected()
+                }
+            }
+        }
     }
 
     open fun deactivate() {
+        autoFallbackJob?.cancel()
+        autoFallbackJob = null
         connectionSubscriptions.forEach { it() }
         connectionSubscriptions.clear()
         connection?.close()
@@ -315,13 +400,14 @@ open class NukiSesamiClient(
         )
 
         simulated.value = preferences.load(R.string.preferences_key_simulation_mode, false)
+        val mode = TransportMode.load(preferences)
+        transportMode.value = mode
 
-        if (simulated.value) {
-            connectionType.value = ConnectionType.Simulated
-        } else {
-            val preferBluetooth = preferences.load(R.string.preferences_key_prefer_bluetooth, false)
-            connectionType.value =
-                if (preferBluetooth) ConnectionType.Bluetooth else ConnectionType.MQTT
+        connectionType.value = when {
+            simulated.value -> ConnectionType.Simulated
+            mode == TransportMode.Bluetooth -> ConnectionType.Bluetooth
+            mode == TransportMode.Mqtt -> ConnectionType.MQTT
+            else -> if (isOnLanNetwork()) ConnectionType.MQTT else ConnectionType.Bluetooth
         }
     }
 

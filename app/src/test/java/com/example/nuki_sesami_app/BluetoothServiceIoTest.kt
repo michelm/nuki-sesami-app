@@ -408,4 +408,92 @@ class BluetoothServiceIoTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun autoReconnectsWithBackoffAfterTransientConnectFailure() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val attempts = AtomicInteger(0)
+        val connectedLatch = CountDownLatch(1)
+        val versionLatch = CountDownLatch(1)
+        val latestVersion = AtomicReference("")
+        lateinit var secondTransport: FakeBluetoothTransport
+
+        val service = BluetoothService(
+            context = RuntimeEnvironment.getApplication(),
+            adapter = null,
+            coroutineScope = scope,
+            nukiDeviceID = "3807B7EC",
+            autoStart = false,
+            ioDispatcher = Dispatchers.IO,
+            autoReconnect = true,
+            reconnectBaseDelayMs = 20L,
+            reconnectMaxDelayMs = 80L,
+            transportFactory = {
+                val n = attempts.incrementAndGet()
+                if (n == 1) {
+                    FakeBluetoothTransport(onConnect = { throw IOException("transient link error") })
+                } else {
+                    FakeBluetoothTransport().also { secondTransport = it }
+                }
+            }
+        )
+
+        try {
+            service.connected.subscribe { if (it) connectedLatch.countDown() }
+            service.subscribe { topic, msg ->
+                if (topic == "sesami/3807B7EC/version") {
+                    latestVersion.set(msg)
+                    versionLatch.countDown()
+                }
+            }
+
+            service.start()
+            assertTrue("Timed out waiting for reconnect on attempt 2", connectedLatch.await(5, TimeUnit.SECONDS))
+            assertEquals(2, attempts.get())
+            assertEquals("", service.error.value)
+
+            secondTransport.remoteWriter.write(statusFrame("3.1.0", 0).toByteArray(Charsets.UTF_8))
+            secondTransport.remoteWriter.flush()
+
+            assertTrue("Timed out waiting for status frame after reconnect", versionLatch.await(5, TimeUnit.SECONDS))
+            assertEquals("3.1.0", latestVersion.get())
+        } finally {
+            service.close()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun doesNotAutoReconnectOnSecurityException() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val attempts = AtomicInteger(0)
+        val errorLatch = CountDownLatch(1)
+
+        val service = BluetoothService(
+            context = RuntimeEnvironment.getApplication(),
+            adapter = null,
+            coroutineScope = scope,
+            nukiDeviceID = "3807B7EC",
+            autoStart = false,
+            ioDispatcher = Dispatchers.IO,
+            autoReconnect = true,
+            reconnectBaseDelayMs = 15L,
+            reconnectMaxDelayMs = 60L,
+            transportFactory = {
+                attempts.incrementAndGet()
+                FakeBluetoothTransport(onConnect = { throw SecurityException("missing BLUETOOTH_CONNECT") })
+            }
+        )
+
+        try {
+            service.error.subscribe { if (it.contains("BLUETOOTH_CONNECT")) errorLatch.countDown() }
+            service.start()
+            assertTrue(errorLatch.await(5, TimeUnit.SECONDS))
+            Thread.sleep(60L)
+            assertEquals(1, attempts.get())
+        } finally {
+            service.close()
+            scope.cancel()
+        }
+    }
 }

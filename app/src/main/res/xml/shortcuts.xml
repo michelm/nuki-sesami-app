@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_door"
+        android:enabled="true"
+        android:icon="@drawable/ic_door_open"
+        android:shortcutShortLabel="@string/shortcut_open_door_short"
+        android:shortcutLongLabel="@string/shortcut_open_door_long">
+        <intent
+            android:action="com.example.nuki_sesami_app.ACTION_OPEN_HOME"
+            android:targetPackage="com.example.nuki_sesami_app"
+            android:targetClass="com.example.nuki_sesami_app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="door_status"
+        android:enabled="true"
+        android:icon="@drawable/ic_status_monitor"
+        android:shortcutShortLabel="@string/shortcut_status_short"
+        android:shortcutLongLabel="@string/shortcut_status_long">
+        <intent
+            android:action="com.example.nuki_sesami_app.ACTION_OPEN_STATUS"
+            android:targetPackage="com.example.nuki_sesami_app"
+            android:targetClass="com.example.nuki_sesami_app.MainActivity" />
+    </shortcut>
+</shortcuts>
