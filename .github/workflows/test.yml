@@ -47,7 +47,7 @@ jobs:
           fi
 
       - name: Build Debug and Minified Release APKs
-        run: ./gradlew assembleDebug assembleRelease
+        run: ./gradlew assembleDebug assembleRelease verifyReleaseR8Mapping
 
       - name: Upload Lint, Test, and Snapshot Reports
         if: always()
