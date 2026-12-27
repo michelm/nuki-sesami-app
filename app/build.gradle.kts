@@ -45,7 +45,7 @@ fun computeVersionCode(versionName: String): Int {
     return major * 1_000_000 + minor * 10_000 + patch * 100 + preReleaseOffset
 }
 
-val appVersionName: String = (project.findProperty("nukiVersionName") as String?) ?: "2.0.0"
+val appVersionName: String = (project.findProperty("nukiVersionName") as String?) ?: "2.0.1"
 val appVersionCode: Int = (project.findProperty("nukiVersionCode") as String?)?.toIntOrNull()
     ?: computeVersionCode(appVersionName)
 
@@ -247,7 +247,8 @@ val verifyVersionCode by tasks.registering {
             "1.4.1-rc1",
             "1.4.1",
             "2.0.0-rc1",
-            "2.0.0"
+            "2.0.0",
+            "2.0.1"
         )
         val legacyV130Code = 10300
         var prevCode = legacyV130Code
@@ -261,6 +262,56 @@ val verifyVersionCode by tasks.registering {
             prevLabel = version
         }
     }
+}
+
+val verifyReleaseR8Mapping by tasks.registering {
+    group = "verification"
+    description = "Verify R8 release minification preserves Paho MQTTv5 reflective classes and Gson JSON-RPC models"
+    dependsOn("minifyReleaseWithR8")
+    doLast {
+        val mappingFile = layout.buildDirectory.file("outputs/mapping/release/mapping.txt").get().asFile
+        val usageFile = layout.buildDirectory.file("outputs/mapping/release/usage.txt").get().asFile
+        check(mappingFile.isFile) { "Missing R8 mapping file: ${mappingFile.absolutePath}" }
+        check(usageFile.isFile) { "Missing R8 usage file: ${usageFile.absolutePath}" }
+
+        val mapping = mappingFile.readText()
+        val usage = usageFile.readText()
+
+        val requiredKeptClasses = listOf(
+            "org.eclipse.paho.mqttv5.client.logging.Logger",
+            "org.eclipse.paho.mqttv5.client.logging.JSR47Logger",
+            "org.eclipse.paho.mqttv5.client.internal.MessageCatalog",
+            "org.eclipse.paho.mqttv5.client.internal.ResourceBundleCatalog",
+            "org.eclipse.paho.mqttv5.client.spi.NetworkModuleFactory",
+            "org.eclipse.paho.mqttv5.client.internal.TCPNetworkModuleFactory",
+            "org.eclipse.paho.mqttv5.client.internal.SSLNetworkModuleFactory",
+            "com.example.nuki_sesami_app.jsonrpc.StatusMessage",
+            "com.example.nuki_sesami_app.jsonrpc.DoorRequestMessage"
+        )
+        for (fqcn in requiredKeptClasses) {
+            check(mapping.contains("$fqcn -> $fqcn:")) {
+                "R8 did not preserve required class $fqcn in ${mappingFile.name}"
+            }
+        }
+
+        // Guard against cascading dead-code removal of the MQTT client stack (e.g. if LoggerFactory throws unconditionally)
+        check(mapping.contains("com.example.nuki_sesami_app.connections.MqttClient\$connectClient\$1 ->")) {
+            "R8 stripped MqttClient.connectClient callback — check Paho MQTTv5 keep rules!"
+        }
+        check(mapping.contains("org.eclipse.paho.mqttv5.client.MqttAsyncClient ->")) {
+            "R8 removed MqttAsyncClient from release mapping!"
+        }
+        check(mapping.contains("org.eclipse.paho.mqttv5.client.internal.ClientComms ->")) {
+            "R8 stripped Paho ClientComms — check Paho MQTTv5 keep rules!"
+        }
+        check(!usage.lines().any { it.trim() == "org.eclipse.paho.mqttv5.client.logging.JSR47Logger" }) {
+            "R8 stripped Paho JSR47Logger!"
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy(verifyReleaseR8Mapping)
 }
 
 tasks.named("check") {
