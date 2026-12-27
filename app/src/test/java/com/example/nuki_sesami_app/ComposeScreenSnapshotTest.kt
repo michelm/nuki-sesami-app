@@ -159,6 +159,8 @@ class ComposeScreenSnapshotTest {
     fun settingsViewMqttMode() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = UserPreferences(context).apply {
+            save(R.string.preferences_key_nuki_device_id, deviceId)
+            save(R.string.preferences_key_mqtt_hostname, "192.168.1.50")
             save(R.string.preferences_key_prefer_bluetooth, false)
         }
         val client = buildClient { it.setConnected(true) }
@@ -177,6 +179,9 @@ class ComposeScreenSnapshotTest {
     fun settingsViewBluetoothMode() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = UserPreferences(context).apply {
+            save(R.string.preferences_key_nuki_device_id, deviceId)
+            save(R.string.preferences_key_bluetooth_device, "raspi-door")
+            save(R.string.preferences_key_bluetooth_address, "AA:BB:CC:DD:EE:FF")
             save(R.string.preferences_key_prefer_bluetooth, true)
         }
         val client = buildClient { it.setConnected(true) }

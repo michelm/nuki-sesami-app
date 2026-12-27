@@ -17,10 +17,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -28,10 +31,13 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,7 +73,10 @@ import com.example.nuki_sesami_app.base.NUKI_SESAMI_MAX_MQTT_PORT
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_BLUETOOTH_CHANNEL
 import com.example.nuki_sesami_app.base.NUKI_SESAMI_MIN_MQTT_PORT
 import com.example.nuki_sesami_app.base.UserPreferences
+import com.example.nuki_sesami_app.base.applyProvisioningConfig
+import com.example.nuki_sesami_app.base.parseProvisioningInput
 import com.example.nuki_sesami_app.connections.TransportMode
+import com.example.nuki_sesami_app.ui.misc.launchQrCodeScanner
 import com.example.nuki_sesami_app.ui.theme.LocalSesamiColors
 import com.example.nuki_sesami_app.ui.theme.NukiSesamiAppTheme
 import java.net.URI
@@ -240,9 +249,10 @@ fun SettingsViewNukiDeviceID(preferences: UserPreferences) {
             }
         },
         label = { Text(stringResource(R.string.settings_label_nuki_device_id)) },
+        placeholder = { Text(stringResource(R.string.settings_placeholder_device_id)) },
         supportingText = { Text(stringResource(R.string.settings_helper_device_id)) },
         singleLine = true,
-        isError = !validNukiDeviceID,
+        isError = nukiDeviceID.isNotEmpty() && !validNukiDeviceID,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
     )
 }
@@ -304,9 +314,10 @@ fun SettingsViewMqtt(preferences: UserPreferences) {
             }
         },
         label = { Text(stringResource(R.string.settings_label_mqtt_hostname)) },
+        placeholder = { Text(stringResource(R.string.settings_placeholder_mqtt_hostname)) },
         supportingText = { Text(stringResource(R.string.settings_helper_mqtt_hostname)) },
         singleLine = true,
-        isError = !validHost,
+        isError = host.isNotEmpty() && !validHost,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
     )
 
@@ -459,6 +470,7 @@ fun SettingsViewBluetooth(preferences: UserPreferences, showDeviceDialog: () -> 
         onValueChange = {},
         interactionSource = deviceInteractionSource,
         label = { Text(stringResource(R.string.settings_label_bluetooth_device)) },
+        placeholder = { Text(stringResource(R.string.settings_placeholder_bluetooth_device)) },
         supportingText = { Text(stringResource(R.string.settings_helper_bluetooth_device)) },
         leadingIcon = {
             Icon(
@@ -544,11 +556,66 @@ fun SettingsViewSecurity(preferences: UserPreferences) {
 }
 
 @Composable
-fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, preferences: UserPreferences) {
+private fun PasteConfigDialog(onDismiss: () -> Unit, onImport: (String) -> Unit) {
+    var input by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_import_dialog_title)) },
+        text = {
+            OutlinedTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = input,
+                onValueChange = { input = it },
+                placeholder = { Text(stringResource(R.string.settings_import_dialog_hint)) },
+                minLines = 3,
+                maxLines = 6
+            )
+        },
+        confirmButton = {
+            Button(
+                enabled = input.isNotBlank(),
+                onClick = { onImport(input) }
+            ) {
+                Text(stringResource(R.string.settings_import_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.button_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+fun SettingsView(
+    sesami: NukiSesamiClient,
+    modifier: Modifier = Modifier,
+    preferences: UserPreferences,
+    onFeedback: (String) -> Unit = {},
+    onLaunchQrScanner: ((onScanned: (String) -> Unit, onError: (String) -> Unit) -> Unit)? = null
+) {
+    val context = LocalContext.current
     var transportMode by remember {
         mutableStateOf(TransportMode.load(preferences))
     }
+    var importRevision by remember { mutableIntStateOf(0) }
     var showBluetoothDeviceDialog by remember { mutableStateOf(false) }
+    var showPasteConfigDialog by remember { mutableStateOf(false) }
+    val importSuccessMessage = stringResource(R.string.settings_import_success)
+    val importInvalidMessage = stringResource(R.string.settings_import_invalid)
+
+    val handleImport: (String) -> Unit = { raw ->
+        val parsed = parseProvisioningInput(raw)
+        if (parsed != null) {
+            applyProvisioningConfig(parsed, preferences)
+            transportMode = TransportMode.load(preferences)
+            importRevision += 1
+            onFeedback(importSuccessMessage)
+        } else {
+            onFeedback(importInvalidMessage)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -573,27 +640,51 @@ fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefer
                 onSelectMode = { transportMode = it }
             )
 
-            SettingsSectionCard(title = stringResource(R.string.settings_section_device)) {
-                SettingsViewNukiDeviceID(preferences)
-            }
-
-            if (transportMode == TransportMode.Mqtt || transportMode == TransportMode.Auto) {
-                SettingsSectionCard(title = stringResource(R.string.settings_section_mqtt)) {
-                    SettingsViewMqtt(preferences)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val launcher = onLaunchQrScanner
+                            ?: { onScanned, onError -> launchQrCodeScanner(context, onScanned, onError) }
+                        launcher(handleImport, onFeedback)
+                    }
+                ) {
+                    Text(stringResource(R.string.settings_button_scan_qr))
+                }
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { showPasteConfigDialog = true }
+                ) {
+                    Text(stringResource(R.string.settings_button_paste_config))
                 }
             }
 
-            if (transportMode == TransportMode.Bluetooth || transportMode == TransportMode.Auto) {
-                SettingsSectionCard(title = stringResource(R.string.settings_section_bluetooth)) {
-                    SettingsViewBluetooth(
-                        preferences = preferences,
-                        showDeviceDialog = { showBluetoothDeviceDialog = true }
-                    )
+            key(importRevision) {
+                SettingsSectionCard(title = stringResource(R.string.settings_section_device)) {
+                    SettingsViewNukiDeviceID(preferences)
                 }
-            }
 
-            SettingsSectionCard(title = stringResource(R.string.settings_section_security)) {
-                SettingsViewSecurity(preferences)
+                if (transportMode == TransportMode.Mqtt || transportMode == TransportMode.Auto) {
+                    SettingsSectionCard(title = stringResource(R.string.settings_section_mqtt)) {
+                        SettingsViewMqtt(preferences)
+                    }
+                }
+
+                if (transportMode == TransportMode.Bluetooth || transportMode == TransportMode.Auto) {
+                    SettingsSectionCard(title = stringResource(R.string.settings_section_bluetooth)) {
+                        SettingsViewBluetooth(
+                            preferences = preferences,
+                            showDeviceDialog = { showBluetoothDeviceDialog = true }
+                        )
+                    }
+                }
+
+                SettingsSectionCard(title = stringResource(R.string.settings_section_security)) {
+                    SettingsViewSecurity(preferences)
+                }
             }
         }
 
@@ -605,6 +696,16 @@ fun SettingsView(sesami: NukiSesamiClient, modifier: Modifier = Modifier, prefer
                     showBluetoothDeviceDialog = false
                     preferences.save(R.string.preferences_key_bluetooth_address, it.address)
                     preferences.save(R.string.preferences_key_bluetooth_device, it.name)
+                }
+            )
+        }
+
+        if (showPasteConfigDialog) {
+            PasteConfigDialog(
+                onDismiss = { showPasteConfigDialog = false },
+                onImport = { raw ->
+                    showPasteConfigDialog = false
+                    handleImport(raw)
                 }
             )
         }

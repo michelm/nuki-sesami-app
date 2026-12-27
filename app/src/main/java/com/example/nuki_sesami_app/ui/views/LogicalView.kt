@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -142,6 +143,56 @@ private fun LogicalStatusRow(
 }
 
 @Composable
+private fun SetupRequiredBanner(onOpenSettings: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpenSettings)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_setup_required_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = stringResource(R.string.home_setup_required_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                )
+            }
+            Button(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.home_setup_open_settings),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun DisconnectedBanner(errorMessage: String, onOpenStatus: () -> Unit, onRetry: () -> Unit) {
     val sesamiColors = LocalSesamiColors.current
     Surface(
@@ -206,6 +257,7 @@ fun LogicalView(
     modifier: Modifier = Modifier,
     preferences: UserPreferences,
     onOpenStatus: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onRetry: () -> Unit = {},
     onFeedback: (String) -> Unit = {},
     authenticate: ((() -> Unit), ((String) -> Unit)) -> Unit = { onSuccess, onError ->
@@ -216,6 +268,7 @@ fun LogicalView(
     val door by sesami.doorState.observeAsState()
     val lock by sesami.lockState.observeAsState()
     val connected by sesami.connected.observeAsState()
+    val configured by sesami.configured.observeAsState()
     val controllerOnline by sesami.controllerOnline.observeAsState()
     val lockConnected by sesami.lockConnected.observeAsState()
     val batteryCharge by sesami.batteryCharge.observeAsState()
@@ -268,7 +321,9 @@ fun LogicalView(
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (!connected) {
+        if (!connected && !configured && connectionError.isBlank()) {
+            SetupRequiredBanner(onOpenSettings = onOpenSettings)
+        } else if (!connected) {
             DisconnectedBanner(
                 errorMessage = connectionError,
                 onOpenStatus = onOpenStatus,

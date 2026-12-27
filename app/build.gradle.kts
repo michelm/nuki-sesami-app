@@ -45,7 +45,7 @@ fun computeVersionCode(versionName: String): Int {
     return major * 1_000_000 + minor * 10_000 + patch * 100 + preReleaseOffset
 }
 
-val appVersionName: String = (project.findProperty("nukiVersionName") as String?) ?: "1.3.0"
+val appVersionName: String = (project.findProperty("nukiVersionName") as String?) ?: "1.4.0"
 val appVersionCode: Int = (project.findProperty("nukiVersionCode") as String?)?.toIntOrNull()
     ?: computeVersionCode(appVersionName)
 
@@ -280,6 +280,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.org.eclipse.paho.client.mqtt)
     implementation(libs.gson)
+    implementation(libs.play.services.code.scanner)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
