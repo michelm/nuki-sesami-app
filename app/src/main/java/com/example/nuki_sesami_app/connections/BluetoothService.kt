@@ -82,6 +82,9 @@ class BluetoothService internal constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val connectTimeoutMs: Long = MAX_CONNECT_ATTEMPTS * 1000L,
     private val statusTimeoutMs: Long = STATUS_TIMEOUT_MS,
+    private val autoReconnect: Boolean = true,
+    private val reconnectBaseDelayMs: Long = RECONNECT_BASE_DELAY_MS,
+    private val reconnectMaxDelayMs: Long = RECONNECT_MAX_DELAY_MS,
     transportFactory: (() -> BluetoothTransport)? = null
 ) : NukiSesamiConnection() {
     constructor(
@@ -105,14 +108,19 @@ class BluetoothService internal constructor(
         ioDispatcher = Dispatchers.IO,
         connectTimeoutMs = MAX_CONNECT_ATTEMPTS * 1000L,
         statusTimeoutMs = STATUS_TIMEOUT_MS,
+        autoReconnect = true,
+        reconnectBaseDelayMs = RECONNECT_BASE_DELAY_MS,
+        reconnectMaxDelayMs = RECONNECT_MAX_DELAY_MS,
         transportFactory = null
     )
 
     private val gson = Gson()
     private val writeLock = Any()
+    private val customTransportFactory: (() -> BluetoothTransport)? = transportFactory
 
-    /** Send and receive RFCOMM data on this transport */
-    private val transport: BluetoothTransport = transportFactory?.invoke()
+    /** Send and receive RFCOMM data on the active transport */
+    @Volatile
+    private var transport: BluetoothTransport = customTransportFactory?.invoke()
         ?: BluetoothSocketTransport(context, getBluetoothSocket())
 
     /** will be set to true when connection has been closed */
@@ -140,79 +148,122 @@ class BluetoothService internal constructor(
         }
 
         sessionJob = coroutineScope?.launch(ioDispatcher) {
-            val timedOut = AtomicBoolean(false)
-            val staleTimedOut = AtomicBoolean(false)
-            var watchdogJob: Job? = null
-            val timeoutJob = launch {
-                delay(connectTimeoutMs)
-                if (!connected.value && !closed) {
-                    timedOut.set(true)
-                    closeTransportSafely()
-                    error.value = "Connect timeout ${MAX_CONNECT_ATTEMPTS}[s]"
-                    Log.d("bluetooth", "connect timeout ${MAX_CONNECT_ATTEMPTS}[s]")
-                }
-            }
+            var attempt = 0
+            var backoffMs = reconnectBaseDelayMs
 
-            try {
-                Log.d("bluetooth", "connect($name, $address, $channel)")
-                transport.connect()
-                timeoutJob.cancel()
-                if (closed || timedOut.get()) {
-                    return@launch
-                }
-
-                Log.d("bluetooth", "connected($name, $address, $channel)")
-                lastStatusTimestampMs.set(nowMs())
-                connected.value = true
-                error.value = ""
-
-                if (statusTimeoutMs > 0L) {
-                    watchdogJob = launch {
-                        while (!closed && connected.value) {
-                            val remaining = statusTimeoutMs - (nowMs() - lastStatusTimestampMs.get())
-                            if (remaining <= 0L) {
-                                staleTimedOut.set(true)
-                                error.value = "Bluetooth status timeout (no status received)"
-                                connected.value = false
-                                Log.w(
-                                    "bluetooth",
-                                    "status timeout after ${statusTimeoutMs}ms ($name, $address, $channel)"
-                                )
-                                closeTransportSafely()
-                                break
-                            }
-                            delay(remaining)
+            while (!closed) {
+                attempt += 1
+                val activeTransport = if (attempt == 1) {
+                    transport
+                } else {
+                    try {
+                        val next = customTransportFactory?.invoke()
+                            ?: BluetoothSocketTransport(context, getBluetoothSocket())
+                        transport = next
+                        next
+                    } catch (e: BluetoothServiceError) {
+                        if (!closed) {
+                            error.value = e.toString()
+                            connected.value = false
+                            Log.w("bluetooth", "reconnect attempt $attempt failed to open socket", e)
                         }
+                        if (!autoReconnect || closed) {
+                            break
+                        }
+                        delay(backoffMs)
+                        backoffMs = (backoffMs * 2).coerceAtMost(reconnectMaxDelayMs)
+                        continue
                     }
                 }
 
-                readLoop(transport.inputStream)
+                val timedOut = AtomicBoolean(false)
+                val staleTimedOut = AtomicBoolean(false)
+                var watchdogJob: Job? = null
+                var attemptSucceeded = false
+                val timeoutJob = launch {
+                    delay(connectTimeoutMs)
+                    if (!connected.value && !closed) {
+                        timedOut.set(true)
+                        closeTransportSafely(activeTransport)
+                        error.value = "Connect timeout ${MAX_CONNECT_ATTEMPTS}[s]"
+                        Log.d("bluetooth", "connect timeout ${MAX_CONNECT_ATTEMPTS}[s]")
+                    }
+                }
 
-                if (!closed && !staleTimedOut.get()) {
-                    error.value = "Bluetooth connection closed by remote device"
-                    connected.value = false
-                    Log.d("bluetooth", "remote closed($name, $address, $channel)")
+                try {
+                    Log.d("bluetooth", "connect($name, $address, $channel) attempt=$attempt")
+                    activeTransport.connect()
+                    timeoutJob.cancel()
+                    if (closed || timedOut.get()) {
+                        break
+                    }
+
+                    Log.d("bluetooth", "connected($name, $address, $channel)")
+                    attemptSucceeded = true
+                    backoffMs = reconnectBaseDelayMs
+                    lastStatusTimestampMs.set(nowMs())
+                    connected.value = true
+                    error.value = ""
+
+                    if (statusTimeoutMs > 0L) {
+                        watchdogJob = launch {
+                            while (!closed && connected.value) {
+                                val remaining = statusTimeoutMs - (nowMs() - lastStatusTimestampMs.get())
+                                if (remaining <= 0L) {
+                                    staleTimedOut.set(true)
+                                    error.value = "Bluetooth status timeout (no status received)"
+                                    connected.value = false
+                                    Log.w(
+                                        "bluetooth",
+                                        "status timeout after ${statusTimeoutMs}ms ($name, $address, $channel)"
+                                    )
+                                    closeTransportSafely(activeTransport)
+                                    break
+                                }
+                                delay(remaining)
+                            }
+                        }
+                    }
+
+                    readLoop(activeTransport.inputStream)
+
+                    if (!closed && !staleTimedOut.get()) {
+                        error.value = "Bluetooth connection closed by remote device"
+                        connected.value = false
+                        Log.d("bluetooth", "remote closed($name, $address, $channel)")
+                    }
+                } catch (e: IOException) {
+                    timeoutJob.cancel()
+                    watchdogJob?.cancel()
+                    if (!closed && !timedOut.get() && !staleTimedOut.get()) {
+                        error.value = e.toString()
+                        connected.value = false
+                        Log.e("bluetooth", "io failed($name, $address, $channel)", e)
+                    }
+                } catch (e: SecurityException) {
+                    timeoutJob.cancel()
+                    watchdogJob?.cancel()
+                    if (!closed) {
+                        error.value = e.toString()
+                        connected.value = false
+                        Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
+                    }
+                    break
+                } finally {
+                    timeoutJob.cancel()
+                    watchdogJob?.cancel()
+                    closeTransportSafely(activeTransport)
                 }
-            } catch (e: IOException) {
-                timeoutJob.cancel()
-                watchdogJob?.cancel()
-                if (!closed && !timedOut.get() && !staleTimedOut.get()) {
-                    error.value = e.toString()
-                    connected.value = false
-                    Log.e("bluetooth", "io failed($name, $address, $channel)", e)
+
+                if (!autoReconnect || closed) {
+                    break
                 }
-            } catch (e: SecurityException) {
-                timeoutJob.cancel()
-                watchdogJob?.cancel()
-                if (!closed) {
-                    error.value = e.toString()
-                    connected.value = false
-                    Log.e("bluetooth", "connect($name, $address, $channel) failed", e)
+                val sleepMs = if (attemptSucceeded) reconnectBaseDelayMs else backoffMs
+                Log.d("bluetooth", "reconnecting in ${sleepMs}ms (next attempt ${attempt + 1})")
+                delay(sleepMs)
+                if (!attemptSucceeded) {
+                    backoffMs = (backoffMs * 2).coerceAtMost(reconnectMaxDelayMs)
                 }
-            } finally {
-                timeoutJob.cancel()
-                watchdogJob?.cancel()
-                closeTransportSafely()
             }
         }
     }
@@ -220,6 +271,8 @@ class BluetoothService internal constructor(
     companion object {
         const val MAX_CONNECT_ATTEMPTS = 10
         const val STATUS_TIMEOUT_MS = 15_000L
+        const val RECONNECT_BASE_DELAY_MS = 2_000L
+        const val RECONNECT_MAX_DELAY_MS = 30_000L
     }
 
     private fun getBluetoothSocket(): BluetoothSocket {
@@ -322,9 +375,9 @@ class BluetoothService internal constructor(
         }
     }
 
-    private fun closeTransportSafely() {
+    private fun closeTransportSafely(target: BluetoothTransport = transport) {
         try {
-            transport.close()
+            target.close()
         } catch (e: IOException) {
             Log.w("bluetooth", "close transport failed: $e")
         }

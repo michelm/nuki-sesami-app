@@ -65,6 +65,7 @@ import com.example.nuki_sesami_app.connections.ConnectionType
 import com.example.nuki_sesami_app.state.DoorAction
 import com.example.nuki_sesami_app.state.DoorState
 import com.example.nuki_sesami_app.state.LockState
+import com.example.nuki_sesami_app.ui.misc.authenticateForDoorOpen
 import com.example.nuki_sesami_app.ui.misc.connectionTypeText
 import com.example.nuki_sesami_app.ui.misc.doorActionText
 import com.example.nuki_sesami_app.ui.misc.doorStateText
@@ -206,7 +207,10 @@ fun LogicalView(
     preferences: UserPreferences,
     onOpenStatus: () -> Unit = {},
     onRetry: () -> Unit = {},
-    onFeedback: (String) -> Unit = {}
+    onFeedback: (String) -> Unit = {},
+    authenticate: ((() -> Unit), ((String) -> Unit)) -> Unit = { onSuccess, onError ->
+        authenticateForDoorOpen(sesami.context, onSuccess, onError)
+    }
 ) {
     val action by sesami.doorAction.observeAsState()
     val door by sesami.doorState.observeAsState()
@@ -384,8 +388,19 @@ fun LogicalView(
                         }
 
                         DoorAction.Open -> {
-                            sesami.openDoor(hold = hold)
-                            onFeedback(if (hold) openingHoldMessage else openingMessage)
+                            val requireAuth = preferences.load(
+                                R.string.preferences_key_require_biometric,
+                                false
+                            )
+                            val executeOpen = {
+                                sesami.openDoor(hold = hold)
+                                onFeedback(if (hold) openingHoldMessage else openingMessage)
+                            }
+                            if (requireAuth) {
+                                authenticate(executeOpen, onFeedback)
+                            } else {
+                                executeOpen()
+                            }
                         }
                     }
                 }

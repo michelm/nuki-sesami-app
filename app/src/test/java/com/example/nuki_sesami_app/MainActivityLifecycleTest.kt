@@ -2,7 +2,10 @@ package com.example.nuki_sesami_app
 
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.lifecycleScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,5 +95,43 @@ class MainActivityLifecycleTest {
 
         assertFalse(activity.sesami.activated.value)
         assertEquals(1, activity.fakeConnection.closedCount)
+    }
+
+    @Test
+    fun onStopDeactivatesAndOnStartReactivatesConnection() {
+        val controller = Robolectric.buildActivity(TestMainActivity::class.java).setup()
+        val activity = controller.get()
+
+        activity.sesami.activate()
+        assertTrue(activity.sesami.activated.value)
+        val initialStarts = activity.fakeConnection.startedCount
+
+        // Backgrounding pauses active connection
+        controller.pause().stop()
+        ShadowLooper.idleMainLooper()
+        assertFalse(activity.sesami.activated.value)
+        assertEquals(1, activity.fakeConnection.closedCount)
+
+        // Returning to foreground resumes automatically
+        controller.start().resume()
+        ShadowLooper.idleMainLooper()
+        assertTrue(activity.sesami.activated.value)
+        assertEquals(initialStarts + 1, activity.fakeConnection.startedCount)
+
+        controller.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
+        assertFalse(activity.sesami.activated.value)
+    }
+
+    @Test
+    fun statusShortcutIntentOpensDetailedStatusView() {
+        val intent = Intent(MainActivity.ACTION_OPEN_STATUS)
+        val controller = Robolectric.buildActivity(TestMainActivity::class.java, intent).setup()
+        ShadowLooper.idleMainLooper()
+
+        composeRule.onNodeWithText("DOOR & LOCK").assertIsDisplayed()
+
+        controller.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
     }
 }
